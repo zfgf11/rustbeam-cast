@@ -16,6 +16,7 @@ modules:
       - install -Dm755 vectorbeam-client /app/bin/vectorbeam-client
       - install -Dm644 me.vectorbeam.Client.desktop /app/share/applications/me.vectorbeam.Client.desktop
       - install -Dm644 me.vectorbeam.Client.metainfo.xml /app/share/metainfo/me.vectorbeam.Client.metainfo.xml
+      - install -Dm644 me.vectorbeam.Client.svg /app/share/icons/hicolor/scalable/apps/me.vectorbeam.Client.svg
     sources:
       - type: file
         path: ../../target/release/vectorbeam-client
@@ -23,3 +24,5 @@ modules:
         path: ../linux/me.vectorbeam.Client.desktop
       - type: file
         path: ../linux/me.vectorbeam.Client.metainfo.xml
+      - type: file
+        path: ../linux/me.vectorbeam.Client.svg
