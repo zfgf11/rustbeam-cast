@@ -7,6 +7,7 @@ use std::time::Duration;
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use theme::{ClientTheme, PairingSession, QrMatrix};
 use vectorbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
+use vectorbeam_net::web_share::WebShareServer;
 
 const ACCENTS: [[u8; 3]; 4] = [[0, 122, 255], [108, 92, 231], [0, 184, 148], [232, 93, 117]];
 
@@ -36,6 +37,14 @@ struct VectorBeamApp {
     scanning: bool,
     scan_error: Option<String>,
     extend_display: bool,
+    web_share: Option<WebShareState>,
+    web_share_error: Option<String>,
+}
+
+struct WebShareState {
+    _runtime: tokio::runtime::Runtime,
+    server: WebShareServer,
+    pin: String,
 }
 
 impl VectorBeamApp {
@@ -52,6 +61,8 @@ impl VectorBeamApp {
             scanning: false,
             scan_error: None,
             extend_display: false,
+            web_share: None,
+            web_share_error: None,
         };
         app.create_pairing_session();
         app
@@ -335,6 +346,56 @@ impl VectorBeamApp {
         ui.add_space(14.0);
         ui.checkbox(&mut self.extend_display, "Extend as 2nd Display");
         ui.label("When enabled, your desktop can use the receiver as an extended workspace.");
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            let label = if self.web_share.is_some() {
+                "Stop Browser Link"
+            } else {
+                "Start Browser Link (No App Needed)"
+            };
+            if ui.button(label).clicked() {
+                if self.web_share.is_some() {
+                    self.web_share = None;
+                    self.web_share_error = None;
+                } else {
+                    self.start_web_share();
+                }
+            }
+        });
+        if let Some(web) = &self.web_share {
+            ui.label(
+                egui::RichText::new(format!("Open {} · PIN {}", web.server.url(), web.pin))
+                    .monospace()
+                    .small(),
+            );
+        } else if let Some(err) = &self.web_share_error {
+            ui.colored_label(Color32::LIGHT_RED, err);
+        }
+    }
+
+    fn start_web_share(&mut self) {
+        let pin = vectorbeam::PinCode::generate().as_str().to_owned();
+        let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+        else {
+            self.web_share_error = Some("Could not start async runtime.".to_owned());
+            return;
+        };
+        match runtime.block_on(WebShareServer::start("0.0.0.0", 8080, pin.clone())) {
+            Ok(server) => {
+                self.web_share = Some(WebShareState {
+                    _runtime: runtime,
+                    server,
+                    pin,
+                });
+                self.web_share_error = None;
+            }
+            Err(error) => {
+                self.web_share_error = Some(format!("Browser Link failed: {error}"));
+            }
+        }
     }
 }
 
