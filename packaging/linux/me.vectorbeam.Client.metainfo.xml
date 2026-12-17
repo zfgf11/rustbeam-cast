@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>me.vectorbeam.Client</id>
+  <name>VectorBeam</name>
+  <summary>Wayland-first wireless display desktop client</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      VectorBeam is an open-source, Wayland-first desktop client for the VectorBeam
+      wireless display protocol.
+    </p>
+  </description>
+  <launchable type="desktop-id">me.vectorbeam.Client.desktop</launchable>
+  <url type="homepage">https://github.com/zfgf11/vectorbeam-client</url>
+  <url type="bugtracker">https://github.com/zfgf11/vectorbeam-client/issues</url>
+  <provides>
+    <binary>vectorbeam-client</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+</component>

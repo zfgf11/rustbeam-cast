@@ -17,3 +17,21 @@ toml = "0.8"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
+
+[package.metadata.deb]
+maintainer = "VectorBeam Contributors"
+section = "net"
+priority = "optional"
+depends = "$auto"
+assets = [
+    ["target/release/vectorbeam-client", "usr/bin/vectorbeam-client", "755"],
+    ["packaging/linux/me.vectorbeam.Client.desktop", "usr/share/applications/me.vectorbeam.Client.desktop", "644"],
+    ["packaging/linux/me.vectorbeam.Client.metainfo.xml", "usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", "644"],
+]
+
+[package.metadata.generate-rpm]
+assets = [
+    { source = "target/release/vectorbeam-client", dest = "/usr/bin/vectorbeam-client", mode = "755" },
+    { source = "packaging/linux/me.vectorbeam.Client.desktop", dest = "/usr/share/applications/me.vectorbeam.Client.desktop", mode = "644" },
+    { source = "packaging/linux/me.vectorbeam.Client.metainfo.xml", dest = "/usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", mode = "644" },
+]

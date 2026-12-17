@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VectorBeam
+GenericName=Wireless Display Client
+Comment=Open-source Wayland-first desktop client for the VectorBeam wireless display protocol
+Exec=vectorbeam-client
+Terminal=false
+Categories=Network;AudioVideo;Utility;
+Keywords=wireless;display;mirror;cast;wayland;screen;
+StartupNotify=true

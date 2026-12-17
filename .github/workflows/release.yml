@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release-linux:
+    name: Package Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vectorbeam-client
+
+      - uses: actions/checkout@v4
+        with:
+          repository: zfgf11/vectorbeam
+          path: vectorbeam
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vectorbeam-client
+
+      - name: Install Linux GUI, audio, and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libgl1-mesa-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libasound2-dev \
+            flatpak \
+            flatpak-builder
+
+      - name: Install cargo-deb and cargo-generate-rpm
+        run: cargo install cargo-deb cargo-generate-rpm
+
+      - name: Build release binary
+        working-directory: vectorbeam-client
+        run: cargo build --release
+
+      - name: Prepare dist directory
+        working-directory: vectorbeam-client
+        run: mkdir -p dist
+
+      - name: Package tarball
+        working-directory: vectorbeam-client
+        run: tar -C target/release -czf dist/vectorbeam-client-linux-x86_64.tar.gz vectorbeam-client
+
+      - name: Package .deb
+        working-directory: vectorbeam-client
+        run: cargo deb --no-build --output dist/
+
+      - name: Package .rpm
+        working-directory: vectorbeam-client
+        run: |
+          cargo generate-rpm
+          cp target/generate-rpm/*.rpm dist/
+
+      - name: Set up Flatpak runtime
+        run: |
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+
+      - name: Package .flatpak
+        working-directory: vectorbeam-client
+        run: |
+          flatpak-builder --user --force-clean --repo=flatpak-repo flatpak-build packaging/flatpak/me.vectorbeam.Client.yml
+          flatpak build-bundle flatpak-repo dist/vectorbeam-client-linux-x86_64.flatpak me.vectorbeam.Client
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vectorbeam-client-linux-x86_64
+          path: vectorbeam-client/dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: vectorbeam-client/dist/*
+          generate_release_notes: true

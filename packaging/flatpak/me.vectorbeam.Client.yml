@@ -1,0 +1,25 @@
+app-id: me.vectorbeam.Client
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: vectorbeam-client
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=network
+  - --device=dri
+  - --socket=pulseaudio
+modules:
+  - name: vectorbeam-client
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 vectorbeam-client /app/bin/vectorbeam-client
+      - install -Dm644 me.vectorbeam.Client.desktop /app/share/applications/me.vectorbeam.Client.desktop
+      - install -Dm644 me.vectorbeam.Client.metainfo.xml /app/share/metainfo/me.vectorbeam.Client.metainfo.xml
+    sources:
+      - type: file
+        path: ../../target/release/vectorbeam-client
+      - type: file
+        path: ../linux/me.vectorbeam.Client.desktop
+      - type: file
+        path: ../linux/me.vectorbeam.Client.metainfo.xml
