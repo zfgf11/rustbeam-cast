@@ -43,7 +43,8 @@ jobs:
             libxi-dev \
             libasound2-dev \
             flatpak \
-            flatpak-builder
+            flatpak-builder \
+            elfutils
 
       - name: Install cargo-deb and cargo-generate-rpm
         run: cargo install cargo-deb cargo-generate-rpm
