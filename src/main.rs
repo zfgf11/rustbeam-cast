@@ -1,8 +1,11 @@
+mod capture;
 mod theme;
 
 use std::net::IpAddr;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
+
+use capture::{CaptureConfig, WaylandCapturer};
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use theme::{ClientTheme, PairingSession, QrMatrix};
@@ -37,6 +40,10 @@ struct VectorBeamApp {
     scanning: bool,
     scan_error: Option<String>,
     extend_display: bool,
+    capturer: Box<dyn WaylandCapturer>,
+    capture_config: CaptureConfig,
+    capture_error: Option<String>,
+    captured_frames: u64,
     web_share: Option<WebShareState>,
     web_share_error: Option<String>,
 }
@@ -61,6 +68,10 @@ impl VectorBeamApp {
             scanning: false,
             scan_error: None,
             extend_display: false,
+            capturer: capture::create_capturer(),
+            capture_config: CaptureConfig::default(),
+            capture_error: None,
+            captured_frames: 0,
             web_share: None,
             web_share_error: None,
         };
@@ -347,6 +358,8 @@ impl VectorBeamApp {
         ui.checkbox(&mut self.extend_display, "Extend as 2nd Display");
         ui.label("When enabled, your desktop can use the receiver as an extended workspace.");
         ui.add_space(14.0);
+        self.capture_controls(ui);
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
             let label = if self.web_share.is_some() {
                 "Stop Browser Link"
@@ -357,8 +370,14 @@ impl VectorBeamApp {
                 if self.web_share.is_some() {
                     self.web_share = None;
                     self.web_share_error = None;
+                    if self.capturer.is_running() {
+                        self.stop_capture();
+                    }
                 } else {
                     self.start_web_share();
+                    if self.web_share.is_some() && !self.capturer.is_running() {
+                        self.start_capture();
+                    }
                 }
             }
         });
@@ -368,8 +387,111 @@ impl VectorBeamApp {
                     .monospace()
                     .small(),
             );
+            if self.capturer.is_running() {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Streaming captured frames to Browser Link ({} frames)",
+                        self.captured_frames
+                    ))
+                    .small(),
+                );
+            }
         } else if let Some(err) = &self.web_share_error {
             ui.colored_label(Color32::LIGHT_RED, err);
+        }
+    }
+
+    fn capture_controls(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_min_width(500.0);
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("SCREEN CAPTURE").small().strong());
+                ui.add_space(8.0);
+                ui.label(self.capturer.backend_name());
+                let support_badge = if self.capturer.is_supported() {
+                    "Wayland ready"
+                } else {
+                    "Stub mode"
+                };
+                ui.label(
+                    egui::RichText::new(format!("({support_badge})"))
+                        .small()
+                        .color(ui.visuals().weak_text_color()),
+                );
+            });
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let capturing = self.capturer.is_running();
+                let button_label = if capturing {
+                    "Stop Screen Capture"
+                } else {
+                    "Start Screen Capture"
+                };
+                if ui.button(button_label).clicked() {
+                    if capturing {
+                        self.stop_capture();
+                    } else {
+                        self.start_capture();
+                    }
+                }
+                ui.add_enabled(
+                    !capturing,
+                    egui::Checkbox::new(&mut self.capture_config.include_cursor, "Include cursor"),
+                );
+                let status_text = if capturing {
+                    format!("Capturing · {} frames", self.captured_frames)
+                } else {
+                    "Idle".to_owned()
+                };
+                ui.label(egui::RichText::new(status_text).small());
+            });
+            if let Some(error) = &self.capture_error {
+                ui.colored_label(Color32::LIGHT_RED, error);
+            }
+        });
+    }
+
+    fn start_capture(&mut self) {
+        self.capture_config.extend_display = self.extend_display;
+        match self.capturer.start(self.capture_config.clone()) {
+            Ok(()) => {
+                self.captured_frames = 0;
+                self.capture_error = None;
+            }
+            Err(error) => {
+                self.capture_error = Some(error.to_string());
+            }
+        }
+    }
+
+    fn stop_capture(&mut self) {
+        if let Err(error) = self.capturer.stop() {
+            self.capture_error = Some(error.to_string());
+        } else {
+            self.capture_error = None;
+        }
+    }
+
+    fn poll_capture(&mut self, ctx: &egui::Context) {
+        if !self.capturer.is_running() {
+            return;
+        }
+        match self.capturer.next_frame() {
+            Ok(Some(frame)) => {
+                self.captured_frames = self.captured_frames.saturating_add(1);
+                if let Some(web) = &self.web_share {
+                    web.server
+                        .push_video_frame(&frame.data, frame.timestamp_us, frame.keyframe);
+                }
+                ctx.request_repaint_after(Duration::from_millis(16));
+            }
+            Ok(None) => {
+                ctx.request_repaint_after(Duration::from_millis(33));
+            }
+            Err(error) => {
+                self.capture_error = Some(error.to_string());
+                let _ = self.capturer.stop();
+            }
         }
     }
 
@@ -402,6 +524,7 @@ impl VectorBeamApp {
 impl eframe::App for VectorBeamApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_discovery(ctx);
+        self.poll_capture(ctx);
         self.apply_theme(ctx);
 
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {

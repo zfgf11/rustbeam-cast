@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    name: Format, Clippy & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vectorbeam-client
+
+      - uses: actions/checkout@v4
+        with:
+          repository: zfgf11/vectorbeam
+          path: vectorbeam
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vectorbeam-client
+
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libgl1-mesa-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libasound2-dev
+
+      - name: Check formatting
+        working-directory: vectorbeam-client
+        run: cargo fmt --check
+
+      - name: Run clippy
+        working-directory: vectorbeam-client
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        working-directory: vectorbeam-client
+        run: cargo test --workspace
