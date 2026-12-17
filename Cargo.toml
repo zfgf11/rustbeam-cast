@@ -1,0 +1,16 @@
+[package]
+name = "vectorbeam-client"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/zfgf11/vectorbeam-client"
+homepage = "https://vectorbeam.me"
+description = "Open-source Wayland-first desktop client for the VectorBeam wireless display protocol."
+
+[dependencies]
+vectorbeam = { path = "../vectorbeam/crates/vectorbeam" }
+vectorbeam-net = { path = "../vectorbeam/crates/vectorbeam-net" }
+eframe = "0.31"
+qrcode = "0.15"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
