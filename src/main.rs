@@ -43,7 +43,7 @@ impl VectorBeamApp {
         let mut app = Self {
             theme: ClientTheme::load_from_default_path(),
             view: View::Receive,
-            security_mode: SecurityMode::Encrypted,
+            security_mode: SecurityMode::QuantumSafe,
             audio_target: AudioOutputTarget::ReceiverOnly,
             pairing: None,
             pairing_error: None,
@@ -193,23 +193,17 @@ impl VectorBeamApp {
 
     fn security_selector(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("SECURITY MODE").small().strong());
-            ui.add_space(8.0);
-            ui.selectable_value(
-                &mut self.security_mode,
-                SecurityMode::Unencrypted,
-                "Unencrypted",
-            );
-            ui.selectable_value(
-                &mut self.security_mode,
-                SecurityMode::Encrypted,
-                "Encrypted",
-            );
-            ui.selectable_value(
-                &mut self.security_mode,
-                SecurityMode::QuantumSafe,
-                "Quantum-Safe",
-            );
+            let mut encrypted = self.security_mode != SecurityMode::Unencrypted;
+            if ui
+                .checkbox(&mut encrypted, "Encryption (Quantum-Safe)")
+                .changed()
+            {
+                self.security_mode = if encrypted {
+                    SecurityMode::QuantumSafe
+                } else {
+                    SecurityMode::Unencrypted
+                };
+            }
         });
     }
 
