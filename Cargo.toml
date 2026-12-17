@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/zfgf11/vectorbeam-client"
-homepage = "https://vectorbeam.me"
 description = "Open-source Wayland-first desktop client for the VectorBeam wireless display protocol."
 
 [dependencies]
