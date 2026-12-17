@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use theme::{ClientTheme, PairingSession, QrMatrix};
-use vectorbeam::{DeviceInfo, SecurityMode};
+use vectorbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
 
 const ACCENTS: [[u8; 3]; 4] = [[0, 122, 255], [108, 92, 231], [0, 184, 148], [232, 93, 117]];
 
@@ -28,6 +28,7 @@ struct VectorBeamApp {
     theme: ClientTheme,
     view: View,
     security_mode: SecurityMode,
+    audio_target: AudioOutputTarget,
     pairing: Option<PairingSession>,
     pairing_error: Option<String>,
     receivers: Vec<ReceiverEntry>,
@@ -43,6 +44,7 @@ impl VectorBeamApp {
             theme: ClientTheme::load_from_default_path(),
             view: View::Receive,
             security_mode: SecurityMode::Encrypted,
+            audio_target: AudioOutputTarget::ReceiverOnly,
             pairing: None,
             pairing_error: None,
             receivers: Vec::new(),
@@ -198,12 +200,34 @@ impl VectorBeamApp {
                 SecurityMode::Unencrypted,
                 "Unencrypted",
             );
-            ui.selectable_value(&mut self.security_mode, SecurityMode::Encrypted, "Encrypted");
+            ui.selectable_value(
+                &mut self.security_mode,
+                SecurityMode::Encrypted,
+                "Encrypted",
+            );
             ui.selectable_value(
                 &mut self.security_mode,
                 SecurityMode::QuantumSafe,
                 "Quantum-Safe",
             );
+        });
+    }
+
+    fn audio_selector(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("AUDIO OUTPUT").small().strong());
+            ui.add_space(8.0);
+            ui.selectable_value(
+                &mut self.audio_target,
+                AudioOutputTarget::ReceiverOnly,
+                "TV / Receiver",
+            );
+            ui.selectable_value(
+                &mut self.audio_target,
+                AudioOutputTarget::SenderOnly,
+                "This PC",
+            );
+            ui.selectable_value(&mut self.audio_target, AudioOutputTarget::Muted, "Muted");
         });
     }
 
@@ -338,6 +362,7 @@ impl eframe::App for VectorBeamApp {
                 .inner_margin(egui::Margin::symmetric(24, 18))
                 .show(ui, |ui| {
                     self.security_selector(ui);
+                    self.audio_selector(ui);
                     ui.add_space(12.0);
                     ui.separator();
                     match self.view {
