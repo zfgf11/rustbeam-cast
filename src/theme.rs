@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use qrcode::{Color, QrCode};
-use serde::{Deserialize, Serialize};
 use rustbeam::{DeviceIdentity, PairingUri, PinCode, PROTOCOL_VERSION};
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClientTheme {

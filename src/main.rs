@@ -8,9 +8,9 @@ use std::time::Duration;
 use capture::{CaptureConfig, WaylandCapturer};
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
-use theme::{ClientTheme, PairingSession, QrMatrix};
 use rustbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
 use rustbeam_net::web_share::WebShareServer;
+use theme::{ClientTheme, PairingSession, QrMatrix};
 
 const ACCENTS: [[u8; 3]; 4] = [[0, 122, 255], [108, 92, 231], [0, 184, 148], [232, 93, 117]];
 
