@@ -3,8 +3,8 @@ name = "vectorbeam-client"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/zfgf11/vectorbeam-client"
-description = "Open-source Wayland-first desktop client for the VectorBeam wireless display protocol."
+repository = "https://github.com/zfgf11/rustbeam-cast"
+description = "Open-source Wayland-first desktop client for the RustBeam network & wireless display protocol."
 
 [dependencies]
 rustbeam = { path = "../rustbeam/crates/rustbeam" }
@@ -19,7 +19,7 @@ toml = "0.8"
 ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
 
 [package.metadata.deb]
-maintainer = "VectorBeam Contributors"
+maintainer = "RustBeam Cast Contributors"
 section = "net"
 priority = "optional"
 depends = "$auto"

@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: vectorbeam-client
+          path: rustbeam-cast
 
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: vectorbeam-client
+          workspaces: rustbeam-cast
 
       - name: Install Linux GUI dependencies
         run: |
@@ -42,13 +42,13 @@ jobs:
             libasound2-dev
 
       - name: Check formatting
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: cargo fmt --check
 
       - name: Run clippy
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Run tests
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: cargo test --workspace
