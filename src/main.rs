@@ -1,11 +1,13 @@
 mod capture;
+mod hwcodec;
 mod theme;
 
 use std::net::IpAddr;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
-use capture::{CaptureConfig, WaylandCapturer};
+use capture::{CaptureConfig, PortalPipeWireProbe, WaylandCapturer};
+use hwcodec::VaapiCapabilities;
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use rustbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
@@ -41,6 +43,8 @@ struct VectorBeamApp {
     scan_error: Option<String>,
     extend_display: bool,
     capturer: Box<dyn WaylandCapturer>,
+    capture_probe: PortalPipeWireProbe,
+    hwcodec_caps: VaapiCapabilities,
     capture_config: CaptureConfig,
     capture_error: Option<String>,
     captured_frames: u64,
@@ -69,6 +73,8 @@ impl VectorBeamApp {
             scan_error: None,
             extend_display: false,
             capturer: capture::create_capturer(),
+            capture_probe: capture::probe_portal_pipewire(),
+            hwcodec_caps: VaapiCapabilities::probe(),
             capture_config: CaptureConfig::default(),
             capture_error: None,
             captured_frames: 0,
@@ -445,6 +451,16 @@ impl VectorBeamApp {
                 };
                 ui.label(egui::RichText::new(status_text).small());
             });
+            ui.add_space(4.0);
+            ui.label(
+                egui::RichText::new(format!(
+                    "Portal/PipeWire: {} · VA-API: {}",
+                    self.capture_probe.summary(),
+                    self.hwcodec_caps.summary()
+                ))
+                .small()
+                .color(ui.visuals().weak_text_color()),
+            );
             if let Some(error) = &self.capture_error {
                 ui.colored_label(Color32::LIGHT_RED, error);
             }
