@@ -14,3 +14,35 @@ An open-source, Wayland-first desktop client for the [VectorBeam](https://github
 ```sh
 cargo run --release
 ```
+
+## Raspberry Pi & ChromeOS (Crostini)
+
+Prebuilt Linux releases target both **x86_64** and **arm64 (`aarch64-unknown-linux-gnu`)** (Raspberry Pi 4/5 and ARM64 Chromebooks).
+
+### Packaging options
+
+- **Tarball:** `rustbeam-cast-linux-x86_64.tar.gz` or `rustbeam-cast-linux-arm64.tar.gz` containing the `vectorbeam-client` binary.
+- **Debian/Ubuntu (`.deb`):** Install with `sudo apt install ./vectorbeam-client_*.deb` on Raspberry Pi OS, Debian, Ubuntu, or ChromeOS Crostini.
+- **Flatpak:** Install the `.flatpak` bundle (`flatpak install --user ./rustbeam-cast-linux-x86_64.flatpak`) where Flathub runtimes are available.
+
+### Quick setup script
+
+On Debian, Ubuntu, Raspberry Pi OS, or ChromeOS Crostini, run the helper script to install runtime libraries and verify your display/audio environment:
+
+```sh
+./packaging/linux/install-rpi-chromeos.sh
+```
+
+### Raspberry Pi (4/5) notes
+
+- Use a **64-bit** Raspberry Pi OS (Bookworm or newer) for `aarch64-unknown-linux-gnu` builds.
+- **Display:** Wayland (`labwc` / `wayfire`) is supported by default, with X11 fallback.
+- **Screen capture:** Install `pipewire` and `xdg-desktop-portal` (plus `xdg-desktop-portal-wlr` or `xdg-desktop-portal-gtk` for your compositor) for Wayland sharing.
+- **Audio & GPU:** Ensure `libasound2` (or `libasound2t64` on newer releases) / PipeWire and Mesa DRI drivers (`libgl1-mesa-dri`) are installed for hardware-accelerated rendering.
+
+### ChromeOS (Crostini Linux) notes
+
+- Enable the **Linux development environment** in ChromeOS Settings (works on both x86_64 and ARM64 Chromebooks).
+- **Display:** Crostini exposes Wayland and X11 via Sommelier (`WAYLAND_DISPLAY` / `DISPLAY` are configured automatically).
+- **Screen capture:** Because Crostini runs inside an isolated container, receiving and LAN discovery work inside Linux, while capturing the full ChromeOS host desktop may be restricted by XDG portal availability.
+- **Audio & GPU:** Audio routes through the Crostini PipeWire/PulseAudio bridge; enable GPU acceleration in ChromeOS settings/flags if rendering falls back to software GL.
