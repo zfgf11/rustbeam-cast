@@ -107,11 +107,13 @@ pub trait WaylandCapturer: Send {
 
 /// Cross-platform stub capturer used on non-Linux hosts and in unit tests.
 #[derive(Debug, Default)]
+#[allow(dead_code)]
 pub struct StubWaylandCapturer {
     running: bool,
     config: Option<CaptureConfig>,
 }
 
+#[allow(dead_code)]
 impl StubWaylandCapturer {
     /// Creates a new idle stub capturer.
     pub fn new() -> Self {
