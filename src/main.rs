@@ -9,8 +9,8 @@ use capture::{CaptureConfig, WaylandCapturer};
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use theme::{ClientTheme, PairingSession, QrMatrix};
-use vectorbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
-use vectorbeam_net::web_share::WebShareServer;
+use rustbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
+use rustbeam_net::web_share::WebShareServer;
 
 const ACCENTS: [[u8; 3]; 4] = [[0, 122, 255], [108, 92, 231], [0, 184, 148], [232, 93, 117]];
 
@@ -137,7 +137,7 @@ impl VectorBeamApp {
         self.scanning = true;
         self.scan_error = None;
         std::thread::spawn(move || {
-            let result = vectorbeam_net::mdns::discover_devices(Duration::from_millis(800))
+            let result = rustbeam_net::mdns::discover_devices(Duration::from_millis(800))
                 .map_err(|error| error.to_string());
             let _ = sender.send(result);
         });
@@ -496,7 +496,7 @@ impl VectorBeamApp {
     }
 
     fn start_web_share(&mut self) {
-        let pin = vectorbeam::PinCode::generate().as_str().to_owned();
+        let pin = rustbeam::PinCode::generate().as_str().to_owned();
         let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()

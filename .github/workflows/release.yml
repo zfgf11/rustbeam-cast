@@ -23,8 +23,8 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          repository: zfgf11/vectorbeam
-          path: vectorbeam
+          repository: zfgf11/rustbeam
+          path: rustbeam
 
       - uses: dtolnay/rust-toolchain@stable
 
