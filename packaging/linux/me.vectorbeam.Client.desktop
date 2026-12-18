@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=VectorBeam
+Name=RustBeam Cast
 GenericName=Wireless Display Client
-Comment=Open-source Wayland-first desktop client for the VectorBeam wireless display protocol
+Comment=Open-source Wayland-first desktop client for the RustBeam Cast wireless display protocol
 Exec=vectorbeam-client
 Icon=me.vectorbeam.Client
 Terminal=false

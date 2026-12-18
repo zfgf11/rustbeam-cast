@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>me.vectorbeam.Client</id>
-  <name>VectorBeam</name>
+  <name>RustBeam Cast</name>
   <summary>Wayland-first wireless display desktop client</summary>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
   <description>
     <p>
-      VectorBeam is an open-source, Wayland-first desktop client for the VectorBeam
+      RustBeam Cast is an open-source, Wayland-first desktop client for the VectorBeam
       wireless display protocol.
     </p>
   </description>

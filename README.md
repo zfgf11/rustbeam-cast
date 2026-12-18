@@ -1,4 +1,4 @@
-# VectorBeam Client (Open Source · MIT)
+# RustBeam Cast (Open Source · MIT)
 
 An open-source, Wayland-first desktop client for the [VectorBeam](https://github.com/zfgf11/vectorbeam) wireless display protocol.
 

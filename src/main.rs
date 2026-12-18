@@ -173,7 +173,7 @@ impl VectorBeamApp {
 
     fn header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading(egui::RichText::new("VectorBeam").strong().size(22.0));
+            ui.heading(egui::RichText::new("RustBeam Cast").strong().size(22.0));
             ui.add_space(24.0);
             ui.selectable_value(&mut self.view, View::Share, "Share");
             ui.selectable_value(&mut self.view, View::Receive, "Receive");
@@ -304,7 +304,7 @@ impl VectorBeamApp {
     fn share_view(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.add_space(18.0);
         ui.heading("Share to a receiver");
-        ui.label("Find a VectorBeam display on your local network.");
+        ui.label("Find a RustBeam Cast display on your local network.");
         ui.add_space(14.0);
         let scan_label = if self.scanning {
             "Scanning your network…"
@@ -327,7 +327,7 @@ impl VectorBeamApp {
                 ui.label(if self.scanning {
                     "Looking for nearby receivers…"
                 } else {
-                    "No receivers found yet. Make sure a VectorBeam receiver is on the same network."
+                    "No receivers found yet. Make sure a RustBeam Cast receiver is on the same network."
                 });
             });
         } else {
@@ -575,13 +575,13 @@ fn qr_canvas(ui: &mut egui::Ui, qr: &QrMatrix) {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("VectorBeam")
+            .with_title("RustBeam Cast")
             .with_inner_size([960.0, 720.0])
             .with_min_inner_size([720.0, 560.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "VectorBeam",
+        "RustBeam Cast",
         options,
         Box::new(|creation_context| Ok(Box::new(VectorBeamApp::new(creation_context)))),
     )
