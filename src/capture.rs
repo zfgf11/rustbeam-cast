@@ -507,9 +507,7 @@ mod linux {
     };
     use ashpd::desktop::{PersistMode, Session};
 
-    use super::{
-        CaptureBackendKind, CaptureConfig, CaptureError, CapturedFrame, WaylandCapturer,
-    };
+    use super::{CaptureBackendKind, CaptureConfig, CaptureError, CapturedFrame, WaylandCapturer};
 
     struct PortalSessionState {
         _runtime: tokio::runtime::Runtime,
