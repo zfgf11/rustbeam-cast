@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="RustBeam Cast Logo" width="128" />
+</p>
+
 # RustBeam Cast (Open Source · MIT)
 
 An open-source, Wayland-first desktop client for the [VectorBeam](https://github.com/zfgf11/vectorbeam) wireless display protocol.
