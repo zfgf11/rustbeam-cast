@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: vectorbeam-client
+          path: rustbeam-cast
 
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: vectorbeam-client
+          workspaces: rustbeam-cast
 
       - name: Install Linux GUI, audio, and packaging dependencies
         run: |
@@ -50,23 +50,23 @@ jobs:
         run: cargo install cargo-deb cargo-generate-rpm
 
       - name: Build release binary
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: cargo build --release
 
       - name: Prepare dist directory
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: mkdir -p dist
 
       - name: Package tarball
-        working-directory: vectorbeam-client
-        run: tar -C target/release -czf dist/vectorbeam-client-linux-x86_64.tar.gz vectorbeam-client
+        working-directory: rustbeam-cast
+        run: tar -C target/release -czf dist/rustbeam-cast-linux-x86_64.tar.gz rustbeam-cast
 
       - name: Package .deb
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: cargo deb --no-build --output dist/
 
       - name: Package .rpm
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: |
           cargo generate-rpm
           cp target/generate-rpm/*.rpm dist/
@@ -77,20 +77,20 @@ jobs:
           flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
 
       - name: Package .flatpak
-        working-directory: vectorbeam-client
+        working-directory: rustbeam-cast
         run: |
           flatpak-builder --user --force-clean --repo=flatpak-repo flatpak-build packaging/flatpak/me.vectorbeam.Client.yml
-          flatpak build-bundle flatpak-repo dist/vectorbeam-client-linux-x86_64.flatpak me.vectorbeam.Client
+          flatpak build-bundle flatpak-repo dist/rustbeam-cast-linux-x86_64.flatpak me.vectorbeam.Client
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vectorbeam-client-linux-x86_64
-          path: vectorbeam-client/dist/*
+          name: rustbeam-cast-linux-x86_64
+          path: rustbeam-cast/dist/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: vectorbeam-client/dist/*
+          files: rustbeam-cast/dist/*
           generate_release_notes: true
