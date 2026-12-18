@@ -9,7 +9,7 @@ description = "Open-source Wayland-first desktop client for the RustBeam network
 [dependencies]
 rustbeam = { path = "../rustbeam/crates/rustbeam" }
 rustbeam-net = { path = "../rustbeam/crates/rustbeam-net" }
-eframe = "0.31"
+eframe = "0.32"
 qrcode = "0.15"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
