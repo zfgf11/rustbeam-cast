@@ -42,7 +42,7 @@ class VideoDecoder(
 
             val detectedMime = detectMimeTypeFromAnnexB(data)
             if (codec == null) {
-                val mime = detectedMime ?: if (keyframe) MediaFormat.MIMETYPE_VIDEO_HEVC else return
+                val mime = detectedMime ?: if (keyframe) MediaFormat.MIMETYPE_VIDEO_AVC else return
                 if (!configureCodecLocked(mime, targetSurface)) return
             } else if (detectedMime != null && detectedMime != activeMimeType) {
                 Log.i(TAG, "Codec switched from $activeMimeType to $detectedMime; reconfiguring")
@@ -204,14 +204,16 @@ class VideoDecoder(
                     val hevcNalType = (nalHeader ushr 1) and 0x3F
                     val avcNalType = nalHeader and 0x1F
 
-                    // Unambiguous parameter-set NAL types:
-                    // HEVC: VPS=32, SPS=33, PPS=34
-                    if (hevcNalType == 32 || hevcNalType == 33 || hevcNalType == 34) {
-                        return MediaFormat.MIMETYPE_VIDEO_HEVC
-                    }
                     // AVC: SPS=7, PPS=8
                     if (avcNalType == 7 || avcNalType == 8) {
                         return MediaFormat.MIMETYPE_VIDEO_AVC
+                    }
+                    // HEVC: VPS=32, SPS=33, PPS=34 (verify base-layer 2-byte header)
+                    if (hevcNalType in 32..34 && (nalHeader and 0x01) == 0 && nalOffset + 1 < data.size) {
+                        val byte1 = data[nalOffset + 1].toInt() and 0xFF
+                        if ((byte1 and 0xF8) == 0 && (byte1 and 0x07) >= 1) {
+                            return MediaFormat.MIMETYPE_VIDEO_HEVC
+                        }
                     }
                 }
                 i = nalOffset + 1
