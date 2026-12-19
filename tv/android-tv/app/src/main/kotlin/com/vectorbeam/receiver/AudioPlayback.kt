@@ -4,6 +4,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 
@@ -15,6 +17,7 @@ class AudioPlayback {
     private val lock = Any()
     private val released = AtomicBoolean(false)
     private var audioTrack: AudioTrack? = null
+    private var floatScratch = FloatArray(0)
 
     fun start() {
         synchronized(lock) {
@@ -62,18 +65,29 @@ class AudioPlayback {
      * Enqueues interleaved little-endian 32-bit float stereo PCM samples.
      */
     fun enqueue(pcmBytes: ByteArray) {
-        if (released.get() || pcmBytes.isEmpty()) return
-        val track = synchronized(lock) {
+        if (released.get() || pcmBytes.size < 4) return
+        val sampleCount = pcmBytes.size / 4
+        synchronized(lock) {
             if (released.get()) return
             if (audioTrack == null) {
                 start()
             }
-            audioTrack
-        } ?: return
-
-        val written = track.write(pcmBytes, 0, pcmBytes.size, AudioTrack.WRITE_NON_BLOCKING)
-        if (written < 0) {
-            Log.w(TAG, "AudioTrack.write returned error=$written")
+            val track = audioTrack ?: return
+            if (floatScratch.size < sampleCount) {
+                floatScratch = FloatArray(sampleCount)
+            }
+            val floats = floatScratch
+            ByteBuffer.wrap(pcmBytes, 0, sampleCount * 4)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .asFloatBuffer()
+                .get(floats, 0, sampleCount)
+            if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                track.play()
+            }
+            val written = track.write(floats, 0, sampleCount, AudioTrack.WRITE_NON_BLOCKING)
+            if (written < 0) {
+                Log.w(TAG, "AudioTrack.write returned error=$written")
+            }
         }
     }
 
