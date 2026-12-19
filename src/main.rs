@@ -63,6 +63,41 @@ impl SplitLayout {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum StreamProfile {
+    Speed,
+    #[default]
+    Auto,
+    Quality,
+}
+
+impl StreamProfile {
+    const ALL: [Self; 3] = [Self::Speed, Self::Auto, Self::Quality];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Speed => "Speed",
+            Self::Auto => "Auto",
+            Self::Quality => "Quality",
+        }
+    }
+
+    /// Returns `(max_width, fps, bitrate_mbps)`.
+    fn preset(self) -> (u32, u32, u32) {
+        match self {
+            Self::Speed => (1920, 60, 12),
+            Self::Auto => (3840, 60, 25),
+            Self::Quality => (3840, 60, 40),
+        }
+    }
+
+    fn summary(self) -> String {
+        let (max_width, fps, bitrate_mbps) = self.preset();
+        let res = if max_width >= 3840 { "4K" } else { "1080p" };
+        format!("{res}{fps} · {bitrate_mbps} Mbps")
+    }
+}
+
 struct ReceiverEntry {
     info: DeviceInfo,
     address: IpAddr,
@@ -76,6 +111,7 @@ struct VectorBeamApp {
     slot_order: [usize; 4],
     security_mode: SecurityMode,
     audio_target: AudioOutputTarget,
+    stream_profile: StreamProfile,
     pairing: Option<PairingSession>,
     pairing_error: Option<String>,
     manual_uri_input: String,
@@ -112,6 +148,7 @@ impl VectorBeamApp {
             slot_order: [0, 1, 2, 3],
             security_mode: SecurityMode::QuantumSafe,
             audio_target: AudioOutputTarget::ReceiverOnly,
+            stream_profile: StreamProfile::default(),
             pairing: None,
             pairing_error: None,
             manual_uri_input: String::new(),
@@ -131,8 +168,16 @@ impl VectorBeamApp {
             web_share_error: None,
             show_licenses: false,
         };
+        app.apply_stream_profile();
         app.create_pairing_session();
         app
+    }
+
+    fn apply_stream_profile(&mut self) {
+        let (max_width, fps, _bitrate_mbps) = self.stream_profile.preset();
+        self.capture_config.width = max_width;
+        self.capture_config.height = if max_width >= 3840 { 2160 } else { 1080 };
+        self.capture_config.fps = fps;
     }
 
     fn create_pairing_session(&mut self) {
@@ -584,6 +629,8 @@ impl VectorBeamApp {
         ui.add_space(14.0);
         self.manual_pairing_controls(ui);
         ui.add_space(14.0);
+        self.stream_mode_selector(ui);
+        ui.add_space(14.0);
         ui.checkbox(&mut self.extend_display, "Extend as 2nd Display");
         ui.label("When enabled, your desktop can use the receiver as an extended workspace.");
         ui.add_space(14.0);
@@ -681,6 +728,34 @@ impl VectorBeamApp {
         });
     }
 
+    fn stream_mode_selector(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_min_width(500.0);
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("STREAM MODE").small().strong());
+                ui.add_space(8.0);
+                for profile in StreamProfile::ALL {
+                    if ui
+                        .selectable_label(self.stream_profile == profile, profile.label())
+                        .clicked()
+                        && self.stream_profile != profile
+                    {
+                        self.stream_profile = profile;
+                        self.apply_stream_profile();
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        egui::RichText::new(self.stream_profile.summary())
+                            .small()
+                            .monospace()
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                });
+            });
+        });
+    }
+
     fn capture_controls(&mut self, ui: &mut egui::Ui) {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_min_width(500.0);
@@ -728,7 +803,11 @@ impl VectorBeamApp {
             ui.add_space(4.0);
             ui.label(
                 egui::RichText::new(format!(
-                    "Portal/PipeWire: {} · VA-API: {}",
+                    "Target: {} ({}×{}@{} fps) · Portal/PipeWire: {} · VA-API: {}",
+                    self.stream_profile.summary(),
+                    self.capture_config.width,
+                    self.capture_config.height,
+                    self.capture_config.fps,
                     self.capture_probe.summary(),
                     self.hwcodec_caps.summary()
                 ))
@@ -742,6 +821,7 @@ impl VectorBeamApp {
     }
 
     fn start_capture(&mut self) {
+        self.apply_stream_profile();
         self.capture_config.extend_display = self.extend_display;
         match self.capturer.start(self.capture_config.clone()) {
             Ok(()) => {
@@ -1105,4 +1185,26 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|creation_context| Ok(Box::new(VectorBeamApp::new(creation_context)))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StreamProfile;
+
+    #[test]
+    fn stream_profile_presets_and_labels() {
+        assert_eq!(StreamProfile::default(), StreamProfile::Auto);
+
+        assert_eq!(StreamProfile::Speed.label(), "Speed");
+        assert_eq!(StreamProfile::Speed.preset(), (1920, 60, 12));
+        assert_eq!(StreamProfile::Speed.summary(), "1080p60 · 12 Mbps");
+
+        assert_eq!(StreamProfile::Auto.label(), "Auto");
+        assert_eq!(StreamProfile::Auto.preset(), (3840, 60, 25));
+        assert_eq!(StreamProfile::Auto.summary(), "4K60 · 25 Mbps");
+
+        assert_eq!(StreamProfile::Quality.label(), "Quality");
+        assert_eq!(StreamProfile::Quality.preset(), (3840, 60, 40));
+        assert_eq!(StreamProfile::Quality.summary(), "4K60 · 40 Mbps");
+    }
 }
