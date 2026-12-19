@@ -16,7 +16,7 @@ impl Default for ClientTheme {
     fn default() -> Self {
         Self {
             dark_mode: true,
-            accent_rgb: [0, 122, 255],
+            accent_rgb: [224, 79, 38],
             corner_radius: 8.0,
             compact_mode: false,
         }
@@ -106,6 +106,13 @@ mod tests {
         };
         let encoded = theme.to_toml().unwrap();
         assert_eq!(ClientTheme::from_toml(&encoded).unwrap(), theme);
+    }
+
+    #[test]
+    fn default_theme_uses_rusty_red_accent() {
+        let theme = ClientTheme::default();
+        assert!(theme.dark_mode);
+        assert_eq!(theme.accent_rgb, [224, 79, 38]);
     }
 
     #[test]

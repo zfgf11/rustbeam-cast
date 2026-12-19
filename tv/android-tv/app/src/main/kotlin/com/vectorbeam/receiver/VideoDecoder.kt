@@ -1,9 +1,12 @@
 package com.vectorbeam.receiver
 
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.util.Log
 import android.view.Surface
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -21,6 +24,11 @@ class VideoDecoder(
     private var surface: Surface? = null
     private var codec: MediaCodec? = null
     private var activeMimeType: String? = null
+    private var activeCodecName: String? = null
+    private var lastCsd: ByteArray? = null
+    private var lastCsdMimeType: String? = null
+    private var fallbackToSoftware = false
+    private val failedCodecNames = mutableSetOf<String>()
     private var currentWidth = DEFAULT_WIDTH
     private var currentHeight = DEFAULT_HEIGHT
 
@@ -28,6 +36,8 @@ class VideoDecoder(
         synchronized(lock) {
             if (surface === newSurface) return
             releaseCodecLocked()
+            failedCodecNames.clear()
+            fallbackToSoftware = false
             surface = newSurface
         }
     }
@@ -41,13 +51,31 @@ class VideoDecoder(
             if (!targetSurface.isValid) return
 
             val detectedMime = detectMimeTypeFromAnnexB(data)
-            if (codec == null) {
-                val mime = detectedMime ?: if (keyframe) MediaFormat.MIMETYPE_VIDEO_AVC else return
-                if (!configureCodecLocked(mime, targetSurface)) return
-            } else if (detectedMime != null && detectedMime != activeMimeType) {
+            if (codec != null && detectedMime != null && detectedMime != activeMimeType) {
                 Log.i(TAG, "Codec switched from $activeMimeType to $detectedMime; reconfiguring")
                 releaseCodecLocked()
-                if (!configureCodecLocked(detectedMime, targetSurface)) return
+                failedCodecNames.clear()
+                fallbackToSoftware = false
+                lastCsd = null
+                lastCsdMimeType = null
+            }
+
+            val currentMime = detectedMime ?: activeMimeType ?: lastCsdMimeType
+            if (currentMime != null) {
+                val extractedCsd = extractCodecConfig(data, currentMime)
+                if (extractedCsd.isNotEmpty()) {
+                    lastCsd = extractedCsd
+                    lastCsdMimeType = currentMime
+                }
+            }
+
+            if (codec == null) {
+                val mime = detectedMime ?: lastCsdMimeType ?: return
+                val csdBytes = if (lastCsdMimeType == mime) lastCsd else null
+                if (csdBytes == null || csdBytes.isEmpty()) {
+                    return
+                }
+                if (!configureCodecLocked(mime, targetSurface, csdBytes)) return
             }
 
             val mediaCodec = codec ?: return
@@ -69,10 +97,18 @@ class VideoDecoder(
                 }
                 drainOutputLocked(mediaCodec)
             } catch (e: MediaCodec.CodecException) {
-                Log.e(TAG, "MediaCodec error (recoverable=${e.isRecoverable}): ${e.diagnosticInfo}", e)
+                Log.e(TAG, "MediaCodec error on $activeCodecName (recoverable=${e.isRecoverable}): ${e.diagnosticInfo}", e)
+                activeCodecName?.let { failedCodecNames.add(it) }
+                fallbackToSoftware = true
+                releaseCodecLocked()
+            } catch (e: IllegalStateException) {
+                Log.e(TAG, "MediaCodec illegal state on $activeCodecName", e)
+                activeCodecName?.let { failedCodecNames.add(it) }
+                fallbackToSoftware = true
                 releaseCodecLocked()
             } catch (t: Throwable) {
-                Log.e(TAG, "Unexpected decoder error", t)
+                Log.e(TAG, "Unexpected decoder error on $activeCodecName", t)
+                activeCodecName?.let { failedCodecNames.add(it) }
                 releaseCodecLocked()
             }
         }
@@ -82,29 +118,102 @@ class VideoDecoder(
         if (!released.compareAndSet(false, true)) return
         synchronized(lock) {
             releaseCodecLocked()
+            lastCsd = null
+            lastCsdMimeType = null
+            failedCodecNames.clear()
+            fallbackToSoftware = false
             surface = null
         }
     }
 
-    private fun configureCodecLocked(mimeType: String, targetSurface: Surface): Boolean {
+    private fun configureCodecLocked(mimeType: String, targetSurface: Surface, csdBytes: ByteArray): Boolean {
+        var mediaCodec: MediaCodec? = null
+        var codecName: String? = null
         return try {
             val format = MediaFormat.createVideoFormat(mimeType, currentWidth, currentHeight)
+            if (csdBytes.isNotEmpty()) {
+                format.setByteBuffer("csd-0", ByteBuffer.wrap(csdBytes))
+            }
+            format.setInteger(MediaFormat.KEY_MAX_WIDTH, MAX_VIDEO_WIDTH)
+            format.setInteger(MediaFormat.KEY_MAX_HEIGHT, MAX_VIDEO_HEIGHT)
             // Hint low-latency decoding on API 30+ devices when supported
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }
-            val mediaCodec = MediaCodec.createDecoderByType(mimeType)
+
+            if (!fallbackToSoftware) {
+                val primary = MediaCodec.createDecoderByType(mimeType)
+                if (primary.name in failedCodecNames) {
+                    try {
+                        primary.release()
+                    } catch (_: Throwable) {
+                    }
+                    fallbackToSoftware = true
+                } else {
+                    mediaCodec = primary
+                    codecName = primary.name
+                }
+            }
+
+            if (mediaCodec == null) {
+                val fallbackName = findFallbackDecoderName(mimeType)
+                if (fallbackName == null) {
+                    Log.w(TAG, "No remaining fallback decoder for $mimeType (failed=$failedCodecNames)")
+                    return false
+                }
+                val fallback = MediaCodec.createByCodecName(fallbackName)
+                mediaCodec = fallback
+                codecName = fallback.name
+            }
+
+            Log.i(TAG, "Using decoder $codecName for $mimeType (fallback=$fallbackToSoftware, csd=${csdBytes.size}B)")
             mediaCodec.configure(format, targetSurface, null, 0)
             mediaCodec.start()
             codec = mediaCodec
             activeMimeType = mimeType
-            Log.i(TAG, "Configured MediaCodec for $mimeType (${currentWidth}x${currentHeight})")
+            activeCodecName = codecName
+            Log.i(TAG, "Configured MediaCodec $codecName for $mimeType (${currentWidth}x${currentHeight})")
             true
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed to configure MediaCodec for $mimeType", t)
+            Log.e(TAG, "Failed to configure MediaCodec $codecName for $mimeType", t)
+            codecName?.let { failedCodecNames.add(it) }
+            fallbackToSoftware = true
+            try {
+                mediaCodec?.stop()
+            } catch (_: Throwable) {
+            }
+            try {
+                mediaCodec?.release()
+            } catch (_: Throwable) {
+            }
             releaseCodecLocked()
             false
         }
+    }
+
+    private fun findFallbackDecoderName(mimeType: String): String? {
+        val codecInfos = try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to enumerate MediaCodecList", t)
+            return null
+        }
+
+        var firstAlternate: String? = null
+        for (info in codecInfos) {
+            if (info.isEncoder) continue
+            if (info.name in failedCodecNames) continue
+            val supportsMime = info.supportedTypes.any { it.equals(mimeType, ignoreCase = true) }
+            if (!supportsMime) continue
+
+            if (info.name.startsWith("c2.android.") || info.name.startsWith("OMX.google.")) {
+                return info.name
+            }
+            if (firstAlternate == null) {
+                firstAlternate = info.name
+            }
+        }
+        return firstAlternate
     }
 
     private fun drainOutputLocked(mediaCodec: MediaCodec) {
@@ -159,6 +268,7 @@ class VideoDecoder(
         val mediaCodec = codec ?: return
         codec = null
         activeMimeType = null
+        activeCodecName = null
         try {
             mediaCodec.stop()
         } catch (_: Throwable) {
@@ -173,7 +283,73 @@ class VideoDecoder(
         private const val TAG = "VideoDecoder"
         private const val DEFAULT_WIDTH = 1920
         private const val DEFAULT_HEIGHT = 1080
+        private const val MAX_VIDEO_WIDTH = 3840
+        private const val MAX_VIDEO_HEIGHT = 2160
         private const val INPUT_TIMEOUT_US = 10_000L
+
+        /**
+         * Extracts Annex-B codec configuration NAL units (including their start codes)
+         * suitable for populating `MediaFormat`'s `csd-0` buffer.
+         */
+        fun extractCodecConfig(data: ByteArray, mimeType: String): ByteArray {
+            val isHevc = mimeType == MediaFormat.MIMETYPE_VIDEO_HEVC
+            val isAvc = mimeType == MediaFormat.MIMETYPE_VIDEO_AVC
+            if (!isHevc && !isAvc) return ByteArray(0)
+
+            val out = ByteArrayOutputStream()
+            val nals = mutableListOf<Triple<Int, Int, Int>>() // (startCodeOffset, startCodeLen, nalOffset)
+
+            var i = 0
+            while (i + 2 < data.size) {
+                val startCodeLen = when {
+                    i + 3 < data.size &&
+                        data[i] == 0.toByte() &&
+                        data[i + 1] == 0.toByte() &&
+                        data[i + 2] == 0.toByte() &&
+                        data[i + 3] == 1.toByte() -> 4
+                    data[i] == 0.toByte() &&
+                        data[i + 1] == 0.toByte() &&
+                        data[i + 2] == 1.toByte() -> 3
+                    else -> {
+                        i++
+                        continue
+                    }
+                }
+                val nalOffset = i + startCodeLen
+                if (nalOffset < data.size) {
+                    nals.add(Triple(i, startCodeLen, nalOffset))
+                }
+                i = nalOffset
+            }
+
+            for (idx in nals.indices) {
+                val (startOffset, _, nalOffset) = nals[idx]
+                val endOffset = if (idx + 1 < nals.size) nals[idx + 1].first else data.size
+                if (nalOffset >= endOffset) continue
+
+                val nalHeader = data[nalOffset].toInt() and 0xFF
+                val forbiddenZero = (nalHeader ushr 7) and 0x01
+                if (forbiddenZero != 0) continue
+
+                val keep = if (isHevc) {
+                    val hevcNalType = (nalHeader ushr 1) and 0x3F
+                    if (hevcNalType in 32..34 && (nalHeader and 0x01) == 0 && nalOffset + 1 < endOffset) {
+                        val byte1 = data[nalOffset + 1].toInt() and 0xFF
+                        (byte1 and 0xF8) == 0 && (byte1 and 0x07) >= 1
+                    } else {
+                        false
+                    }
+                } else {
+                    val avcNalType = nalHeader and 0x1F
+                    avcNalType == 7 || avcNalType == 8
+                }
+
+                if (keep) {
+                    out.write(data, startOffset, endOffset - startOffset)
+                }
+            }
+            return out.toByteArray()
+        }
 
         /**
          * Inspects Annex-B start-code-delimited NAL units to distinguish HEVC from AVC.

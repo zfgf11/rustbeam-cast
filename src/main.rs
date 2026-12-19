@@ -10,11 +10,20 @@ use capture::{CaptureConfig, PortalPipeWireProbe, WaylandCapturer};
 use hwcodec::VaapiCapabilities;
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
-use rustbeam::{AudioOutputTarget, DeviceInfo, SecurityMode};
+use rustbeam::{AudioOutputTarget, DeviceInfo, PairingUri, SecurityMode};
 use rustbeam_net::web_share::WebShareServer;
 use theme::{ClientTheme, PairingSession, QrMatrix};
 
-const ACCENTS: [[u8; 3]; 4] = [[0, 122, 255], [108, 92, 231], [0, 184, 148], [232, 93, 117]];
+const ACCENTS: [[u8; 3]; 5] = [
+    [224, 79, 38],
+    [0, 122, 255],
+    [108, 92, 231],
+    [0, 184, 148],
+    [232, 93, 117],
+];
+
+const OBSIDIAN_BG: Color32 = Color32::from_rgb(11, 13, 18);
+const APP_ICON_PNG: &[u8] = include_bytes!("../packaging/linux/rustbeam-cast-256.png");
 
 type DiscoveryResult = Result<Vec<(DeviceInfo, IpAddr)>, String>;
 type DiscoveryReceiver = Receiver<DiscoveryResult>;
@@ -25,6 +34,35 @@ enum View {
     Receive,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SplitLayout {
+    OneUp,
+    TwoUp,
+    Grid2x2,
+    FocusStrip,
+}
+
+impl SplitLayout {
+    const ALL: [Self; 4] = [Self::OneUp, Self::TwoUp, Self::Grid2x2, Self::FocusStrip];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::OneUp => "1-Up",
+            Self::TwoUp => "2-Up",
+            Self::Grid2x2 => "2×2",
+            Self::FocusStrip => "Focus+Strip",
+        }
+    }
+
+    fn slot_count(self) -> usize {
+        match self {
+            Self::OneUp => 1,
+            Self::TwoUp => 2,
+            Self::Grid2x2 | Self::FocusStrip => 4,
+        }
+    }
+}
+
 struct ReceiverEntry {
     info: DeviceInfo,
     address: IpAddr,
@@ -33,10 +71,15 @@ struct ReceiverEntry {
 struct VectorBeamApp {
     theme: ClientTheme,
     view: View,
+    split_layout: SplitLayout,
+    focused_slot: usize,
+    slot_order: [usize; 4],
     security_mode: SecurityMode,
     audio_target: AudioOutputTarget,
     pairing: Option<PairingSession>,
     pairing_error: Option<String>,
+    manual_uri_input: String,
+    manual_uri_status: Option<Result<String, String>>,
     receivers: Vec<ReceiverEntry>,
     discovery: Option<DiscoveryReceiver>,
     scanning: bool,
@@ -50,6 +93,7 @@ struct VectorBeamApp {
     captured_frames: u64,
     web_share: Option<WebShareState>,
     web_share_error: Option<String>,
+    show_licenses: bool,
 }
 
 struct WebShareState {
@@ -63,10 +107,15 @@ impl VectorBeamApp {
         let mut app = Self {
             theme: ClientTheme::load_from_default_path(),
             view: View::Receive,
+            split_layout: SplitLayout::OneUp,
+            focused_slot: 0,
+            slot_order: [0, 1, 2, 3],
             security_mode: SecurityMode::QuantumSafe,
             audio_target: AudioOutputTarget::ReceiverOnly,
             pairing: None,
             pairing_error: None,
+            manual_uri_input: String::new(),
+            manual_uri_status: None,
             receivers: Vec::new(),
             discovery: None,
             scanning: false,
@@ -80,6 +129,7 @@ impl VectorBeamApp {
             captured_frames: 0,
             web_share: None,
             web_share_error: None,
+            show_licenses: false,
         };
         app.create_pairing_session();
         app
@@ -118,7 +168,12 @@ impl VectorBeamApp {
         );
         let radius = self.theme.corner_radius.clamp(0.0, 32.0) as u8;
         let mut visuals = if self.theme.dark_mode {
-            egui::Visuals::dark()
+            let mut dark = egui::Visuals::dark();
+            dark.panel_fill = OBSIDIAN_BG;
+            dark.window_fill = Color32::from_rgb(18, 21, 28);
+            dark.extreme_bg_color = Color32::from_rgb(7, 9, 13);
+            dark.faint_bg_color = Color32::from_rgb(16, 19, 26);
+            dark
         } else {
             egui::Visuals::light()
         };
@@ -254,9 +309,15 @@ impl VectorBeamApp {
     }
 
     fn receive_view(&mut self, ui: &mut egui::Ui) {
+        let accent = Color32::from_rgb(
+            self.theme.accent_rgb[0],
+            self.theme.accent_rgb[1],
+            self.theme.accent_rgb[2],
+        );
         ui.add_space(18.0);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
+                ui.set_max_width(280.0);
                 ui.heading("Receive a screen");
                 ui.label("Scan this code from your iPhone or computer to connect.");
                 ui.add_space(14.0);
@@ -266,45 +327,205 @@ impl VectorBeamApp {
                         format!("Could not create pairing session: {error}"),
                     );
                 } else if let Some(pairing) = &self.pairing {
-                    qr_canvas(ui, &pairing.qr);
+                    qr_canvas(ui, &pairing.qr, 220.0);
                     ui.add_space(12.0);
-                    ui.label("PAIRING PIN");
+                    ui.label(egui::RichText::new("PAIRING PIN").small().strong());
                     ui.label(
-                        egui::RichText::new(pairing.pin.as_str())
+                        egui::RichText::new(format_pin(pairing.pin.as_str()))
                             .size(30.0)
-                            .strong(),
+                            .strong()
+                            .monospace(),
                     );
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new(&pairing.uri_string).monospace().small());
                 }
+                ui.add_space(8.0);
                 if ui.button("↻  Generate new code").clicked() {
                     self.create_pairing_session();
                 }
             });
-            ui.add_space(28.0);
-            egui::Frame::group(ui.style())
-                .inner_margin(egui::Margin::same(20))
-                .show(ui, |ui| {
-                    ui.set_min_size(Vec2::new(330.0, 410.0));
-                    ui.vertical_centered(|ui| {
-                        ui.add_space(110.0);
+            ui.add_space(24.0);
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("SPLIT LAYOUT").small().strong());
+                    ui.add_space(8.0);
+                    for layout in SplitLayout::ALL {
+                        if ui
+                            .selectable_label(self.split_layout == layout, layout.label())
+                            .clicked()
+                        {
+                            self.split_layout = layout;
+                            if !self.slot_order[..layout.slot_count()].contains(&self.focused_slot)
+                            {
+                                self.focused_slot = self.slot_order[0];
+                            }
+                        }
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            egui::RichText::new("▣")
-                                .size(46.0)
-                                .color(ui.visuals().weak_text_color()),
-                        );
-                        ui.add_space(12.0);
-                        ui.label(egui::RichText::new("Receiver preview").strong().size(18.0));
-                        ui.label("Your connected screen will appear here");
-                        ui.add_space(12.0);
-                        ui.label(
-                            egui::RichText::new("READY TO CONNECT")
+                            egui::RichText::new(format!("Focus: Slot {}", self.focused_slot + 1))
                                 .small()
                                 .color(ui.visuals().weak_text_color()),
                         );
                     });
                 });
+                ui.add_space(8.0);
+                self.render_receive_stage(ui, accent);
+            });
         });
+    }
+
+    fn render_receive_stage(&mut self, ui: &mut egui::Ui, accent: Color32) {
+        let stage_size = Vec2::new(ui.available_width().max(360.0), 420.0);
+        let gap = 8.0;
+        let qr = self.pairing.as_ref().map(|p| &p.qr);
+        let formatted_pin = self
+            .pairing
+            .as_ref()
+            .map(|p| format_pin(p.pin.as_str()))
+            .unwrap_or_else(|| "--- ---".to_owned());
+
+        let mut clicked_pos: Option<usize> = None;
+
+        egui::Frame::group(ui.style())
+            .inner_margin(egui::Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_min_size(stage_size);
+                match self.split_layout {
+                    SplitLayout::OneUp => {
+                        let slot_id = self.slot_order[0];
+                        let size = Vec2::new(
+                            (stage_size.x - 20.0).max(200.0),
+                            (stage_size.y - 20.0).max(200.0),
+                        );
+                        if receive_tile(
+                            ui,
+                            slot_id,
+                            size,
+                            self.focused_slot == slot_id,
+                            accent,
+                            qr,
+                            &formatted_pin,
+                            "READY TO CONNECT",
+                            true,
+                        )
+                        .clicked()
+                        {
+                            clicked_pos = Some(0);
+                        }
+                    }
+                    SplitLayout::TwoUp => {
+                        let tile_w = ((stage_size.x - 20.0 - gap) / 2.0).max(120.0);
+                        let tile_h = (stage_size.y - 20.0).max(180.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = gap;
+                            for pos in 0..2 {
+                                let slot_id = self.slot_order[pos];
+                                if receive_tile(
+                                    ui,
+                                    slot_id,
+                                    Vec2::new(tile_w, tile_h),
+                                    self.focused_slot == slot_id,
+                                    accent,
+                                    qr,
+                                    &formatted_pin,
+                                    "WAITING FOR STREAM",
+                                    true,
+                                )
+                                .clicked()
+                                {
+                                    clicked_pos = Some(pos);
+                                }
+                            }
+                        });
+                    }
+                    SplitLayout::Grid2x2 => {
+                        let tile_w = ((stage_size.x - 20.0 - gap) / 2.0).max(120.0);
+                        let tile_h = ((stage_size.y - 20.0 - gap) / 2.0).max(120.0);
+                        ui.spacing_mut().item_spacing.y = gap;
+                        for row in 0..2 {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = gap;
+                                for col in 0..2 {
+                                    let pos = row * 2 + col;
+                                    let slot_id = self.slot_order[pos];
+                                    if receive_tile(
+                                        ui,
+                                        slot_id,
+                                        Vec2::new(tile_w, tile_h),
+                                        self.focused_slot == slot_id,
+                                        accent,
+                                        qr,
+                                        &formatted_pin,
+                                        "READY",
+                                        false,
+                                    )
+                                    .clicked()
+                                    {
+                                        clicked_pos = Some(pos);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    SplitLayout::FocusStrip => {
+                        let inner_w = (stage_size.x - 20.0).max(200.0);
+                        let inner_h = (stage_size.y - 20.0).max(200.0);
+                        let main_h = (inner_h - gap) * 0.68;
+                        let strip_h = (inner_h - gap) * 0.32;
+                        let strip_w = ((inner_w - gap * 2.0) / 3.0).max(80.0);
+                        ui.spacing_mut().item_spacing.y = gap;
+
+                        let main_slot = self.slot_order[0];
+                        if receive_tile(
+                            ui,
+                            main_slot,
+                            Vec2::new(inner_w, main_h),
+                            true,
+                            accent,
+                            qr,
+                            &formatted_pin,
+                            "FOCUS · READY TO RECEIVE",
+                            true,
+                        )
+                        .clicked()
+                        {
+                            clicked_pos = Some(0);
+                        }
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = gap;
+                            for pos in 1..4 {
+                                let slot_id = self.slot_order[pos];
+                                if receive_tile(
+                                    ui,
+                                    slot_id,
+                                    Vec2::new(strip_w, strip_h),
+                                    self.focused_slot == slot_id,
+                                    accent,
+                                    qr,
+                                    &formatted_pin,
+                                    "SWAP",
+                                    false,
+                                )
+                                .clicked()
+                                {
+                                    clicked_pos = Some(pos);
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+
+        if let Some(pos) = clicked_pos {
+            let slot_id = self.slot_order[pos];
+            if self.split_layout == SplitLayout::FocusStrip && pos > 0 {
+                self.slot_order.swap(0, pos);
+                self.focused_slot = self.slot_order[0];
+            } else {
+                self.focused_slot = slot_id;
+            }
+        }
     }
 
     fn share_view(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -361,6 +582,8 @@ impl VectorBeamApp {
             }
         }
         ui.add_space(14.0);
+        self.manual_pairing_controls(ui);
+        ui.add_space(14.0);
         ui.checkbox(&mut self.extend_display, "Extend as 2nd Display");
         ui.label("When enabled, your desktop can use the receiver as an extended workspace.");
         ui.add_space(14.0);
@@ -405,6 +628,57 @@ impl VectorBeamApp {
         } else if let Some(err) = &self.web_share_error {
             ui.colored_label(Color32::LIGHT_RED, err);
         }
+    }
+
+    fn manual_pairing_controls(&mut self, ui: &mut egui::Ui) {
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_min_width(500.0);
+            ui.label(egui::RichText::new("MANUAL PAIRING URI").small().strong());
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let text_edit = egui::TextEdit::singleline(&mut self.manual_uri_input)
+                    .hint_text("vb://pair?v=1&h=...&p=4242&id=...&pin=123456&pk=...")
+                    .desired_width(360.0);
+                if ui.add(text_edit).changed() {
+                    self.manual_uri_status = None;
+                }
+                if ui.button("Paste").clicked() {
+                    if let Some(text) = read_clipboard_text() {
+                        self.manual_uri_input = text;
+                        self.manual_uri_status = None;
+                    } else {
+                        self.manual_uri_status = Some(Err(
+                            "Clipboard unavailable — paste directly with Ctrl+V / Cmd+V."
+                                .to_owned(),
+                        ));
+                    }
+                }
+                if ui.button("Pair").clicked() {
+                    let trimmed = self.manual_uri_input.trim();
+                    self.manual_uri_status = Some(match PairingUri::parse(trimmed) {
+                        Ok(parsed) => Ok(format!(
+                            "Parsed {} ({}:{}) · PIN {}",
+                            parsed.receiver_id,
+                            parsed.host,
+                            parsed.port,
+                            format_pin(parsed.pin.as_str())
+                        )),
+                        Err(error) => Err(format!("Invalid pairing URI: {error}")),
+                    });
+                }
+            });
+            if let Some(status) = &self.manual_uri_status {
+                ui.add_space(4.0);
+                match status {
+                    Ok(message) => {
+                        ui.colored_label(Color32::from_rgb(0, 184, 148), message);
+                    }
+                    Err(error) => {
+                        ui.colored_label(Color32::LIGHT_RED, error);
+                    }
+                }
+            }
+        });
     }
 
     fn capture_controls(&mut self, ui: &mut egui::Ui) {
@@ -551,25 +825,226 @@ impl eframe::App for VectorBeamApp {
                 });
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::TopBottomPanel::bottom("footer_bar").show(ctx, |ui| {
             egui::Frame::default()
-                .inner_margin(egui::Margin::symmetric(24, 18))
+                .inner_margin(egui::Margin::symmetric(20, 6))
                 .show(ui, |ui| {
-                    self.security_selector(ui);
-                    self.audio_selector(ui);
-                    ui.add_space(12.0);
-                    ui.separator();
-                    match self.view {
-                        View::Receive => self.receive_view(ui),
-                        View::Share => self.share_view(ui, ctx),
-                    }
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("RustBeam Cast · Open Source")
+                                .small()
+                                .color(ui.visuals().weak_text_color()),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new("Licenses")
+                                            .small()
+                                            .color(ui.visuals().weak_text_color()),
+                                    )
+                                    .frame(false),
+                                )
+                                .on_hover_text("View open source licenses")
+                                .clicked()
+                            {
+                                self.show_licenses = true;
+                            }
+                        });
+                    });
                 });
         });
+
+        egui::CentralPanel::default().show(ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                egui::Frame::default()
+                    .inner_margin(egui::Margin::symmetric(24, 18))
+                    .show(ui, |ui| {
+                        self.security_selector(ui);
+                        self.audio_selector(ui);
+                        ui.add_space(12.0);
+                        ui.separator();
+                        match self.view {
+                            View::Receive => self.receive_view(ui),
+                            View::Share => self.share_view(ui, ctx),
+                        }
+                    });
+            });
+        });
+
+        if self.show_licenses {
+            let mut open = self.show_licenses;
+            egui::Window::new("Open Source Licenses")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .default_width(480.0)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.label("RustBeam Cast builds on the following open-source projects:");
+                    ui.add_space(10.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(280.0)
+                        .show(ui, |ui| {
+                            for (name, license, note) in [
+                                (
+                                    "RustBeam (core protocol)",
+                                    "MPL-2.0",
+                                    "Wireless display protocol, pairing & crypto",
+                                ),
+                                (
+                                    "RustBeam Cast (desktop client)",
+                                    "MIT",
+                                    "Desktop UI, Wayland capture & receiver",
+                                ),
+                                ("eframe / egui", "MIT OR Apache-2.0", "Immediate-mode GUI"),
+                                ("qrcode", "MIT OR Apache-2.0", "QR code matrix generation"),
+                                ("serde", "MIT OR Apache-2.0", "Serialization framework"),
+                                ("tokio", "MIT", "Async runtime"),
+                                ("toml", "MIT OR Apache-2.0", "Theme configuration format"),
+                                (
+                                    "ashpd",
+                                    "MIT",
+                                    "XDG Desktop Portal / PipeWire integration (Linux)",
+                                ),
+                            ] {
+                                egui::Frame::group(ui.style()).show(ui, |ui| {
+                                    ui.set_min_width(420.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new(name).strong());
+                                        ui.with_layout(
+                                            egui::Layout::right_to_left(egui::Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    egui::RichText::new(license)
+                                                        .small()
+                                                        .monospace()
+                                                        .color(ui.visuals().weak_text_color()),
+                                                );
+                                            },
+                                        );
+                                    });
+                                    ui.label(
+                                        egui::RichText::new(note)
+                                            .small()
+                                            .color(ui.visuals().weak_text_color()),
+                                    );
+                                });
+                                ui.add_space(4.0);
+                            }
+                        });
+                });
+            self.show_licenses = open;
+        }
     }
 }
 
-fn qr_canvas(ui: &mut egui::Ui, qr: &QrMatrix) {
-    let side = 240.0;
+fn format_pin(pin: &str) -> String {
+    if pin.len() == 6 && pin.chars().all(|c| c.is_ascii_digit()) {
+        format!("{} {}", &pin[..3], &pin[3..])
+    } else {
+        pin.to_owned()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn receive_tile(
+    ui: &mut egui::Ui,
+    slot_id: usize,
+    size: Vec2,
+    is_focused: bool,
+    accent: Color32,
+    qr: Option<&QrMatrix>,
+    formatted_pin: &str,
+    status_label: &str,
+    show_title: bool,
+) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let painter = ui.painter_at(rect);
+    let radius = CornerRadius::same(8);
+    let bg = if ui.visuals().dark_mode {
+        Color32::from_rgb(16, 19, 27)
+    } else {
+        ui.visuals().faint_bg_color
+    };
+    let border_color = if is_focused {
+        accent
+    } else if response.hovered() {
+        ui.visuals().widgets.hovered.bg_stroke.color
+    } else {
+        ui.visuals().widgets.noninteractive.bg_stroke.color
+    };
+    let border_width = if is_focused { 2.0_f32 } else { 1.0_f32 };
+
+    painter.rect_filled(rect, radius, bg);
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(border_width, border_color),
+        egui::StrokeKind::Inside,
+    );
+
+    let badge_text = if is_focused {
+        format!("SLOT {} · FOCUS", slot_id + 1)
+    } else {
+        format!("SLOT {}", slot_id + 1)
+    };
+    let badge_bg = if is_focused {
+        accent
+    } else {
+        Color32::from_black_alpha(120)
+    };
+    let badge_rect = egui::Rect::from_min_size(
+        rect.min + Vec2::new(10.0, 10.0),
+        Vec2::new(if is_focused { 108.0 } else { 58.0 }, 20.0),
+    );
+    painter.rect_filled(badge_rect, CornerRadius::same(4), badge_bg);
+    painter.text(
+        badge_rect.center(),
+        egui::Align2::CENTER_CENTER,
+        badge_text,
+        egui::FontId::proportional(11.0),
+        Color32::WHITE,
+    );
+
+    let content_rect = rect.shrink2(Vec2::new(12.0, 34.0));
+    let mut child_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(content_rect)
+            .layout(egui::Layout::top_down(egui::Align::Center)),
+    );
+    let qr_side = (content_rect.height() - if show_title { 66.0 } else { 42.0 })
+        .min(content_rect.width() - 16.0)
+        .clamp(48.0, 168.0);
+    if let Some(matrix) = qr {
+        if qr_side >= 52.0 {
+            qr_canvas(&mut child_ui, matrix, qr_side);
+            child_ui.add_space(6.0);
+        }
+    }
+    child_ui.label(
+        egui::RichText::new(formatted_pin)
+            .monospace()
+            .strong()
+            .size(if show_title { 16.0 } else { 13.0 }),
+    );
+    if show_title {
+        child_ui.label(
+            egui::RichText::new("Ready to receive")
+                .small()
+                .color(ui.visuals().text_color()),
+        );
+    }
+    child_ui.label(
+        egui::RichText::new(status_label)
+            .small()
+            .color(ui.visuals().weak_text_color()),
+    );
+
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn qr_canvas(ui: &mut egui::Ui, qr: &QrMatrix, side: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, CornerRadius::same(6), Color32::WHITE);
@@ -588,12 +1063,41 @@ fn qr_canvas(ui: &mut egui::Ui, qr: &QrMatrix) {
     }
 }
 
+fn read_clipboard_text() -> Option<String> {
+    let candidates: &[(&str, &[&str])] = if cfg!(target_os = "macos") {
+        &[("pbpaste", &[])]
+    } else {
+        &[
+            ("wl-paste", &["--no-newline"]),
+            ("xclip", &["-o", "-selection", "clipboard"]),
+            ("xsel", &["-ob"]),
+        ]
+    };
+    for (cmd, args) in candidates {
+        if let Ok(output) = std::process::Command::new(cmd).args(*args).output() {
+            if output.status.success() {
+                if let Ok(text) = String::from_utf8(output.stdout) {
+                    let trimmed = text.trim().to_owned();
+                    if !trimmed.is_empty() {
+                        return Some(trimmed);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn main() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("RustBeam Cast")
+        .with_inner_size([1040.0, 760.0])
+        .with_min_inner_size([720.0, 560.0]);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(APP_ICON_PNG) {
+        viewport = viewport.with_icon(std::sync::Arc::new(icon));
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("RustBeam Cast")
-            .with_inner_size([960.0, 720.0])
-            .with_min_inner_size([720.0, 560.0]),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
