@@ -27,6 +27,8 @@ class VideoDecoder(
     private var activeCodecName: String? = null
     private var lastCsd: ByteArray? = null
     private var lastCsdMimeType: String? = null
+    private var pendingKeyframeData: ByteArray? = null
+    private var pendingKeyframeTimestampUs: Long = 0L
     private var fallbackToSoftware = false
     private val failedCodecNames = mutableSetOf<String>()
     private var currentWidth = DEFAULT_WIDTH
@@ -39,6 +41,11 @@ class VideoDecoder(
             failedCodecNames.clear()
             fallbackToSoftware = false
             surface = newSurface
+            val pending = pendingKeyframeData
+            if (newSurface != null && newSurface.isValid && pending != null) {
+                pendingKeyframeData = null
+                submitFrameLocked(pending, pendingKeyframeTimestampUs, true, newSurface)
+            }
         }
     }
 
@@ -47,8 +54,6 @@ class VideoDecoder(
 
         synchronized(lock) {
             if (released.get()) return
-            val targetSurface = surface ?: return
-            if (!targetSurface.isValid) return
 
             val detectedMime = detectMimeTypeFromAnnexB(data)
             if (codec != null && detectedMime != null && detectedMime != activeMimeType) {
@@ -61,56 +66,88 @@ class VideoDecoder(
             }
 
             val currentMime = detectedMime ?: activeMimeType ?: lastCsdMimeType
+            var extractedCsd = ByteArray(0)
             if (currentMime != null) {
-                val extractedCsd = extractCodecConfig(data, currentMime)
+                extractedCsd = extractCodecConfig(data, currentMime)
                 if (extractedCsd.isNotEmpty()) {
                     lastCsd = extractedCsd
                     lastCsdMimeType = currentMime
                 }
             }
 
-            if (codec == null) {
-                val mime = detectedMime ?: lastCsdMimeType ?: return
-                val csdBytes = if (lastCsdMimeType == mime) lastCsd else null
-                if (csdBytes == null || csdBytes.isEmpty()) {
-                    return
+            val targetSurface = surface
+            if (targetSurface == null || !targetSurface.isValid) {
+                if (keyframe || extractedCsd.isNotEmpty()) {
+                    pendingKeyframeData = data.copyOf()
+                    pendingKeyframeTimestampUs = timestampUs
                 }
-                if (!configureCodecLocked(mime, targetSurface, csdBytes)) return
+                return
             }
 
-            val mediaCodec = codec ?: return
-            try {
-                val inputIndex = mediaCodec.dequeueInputBuffer(INPUT_TIMEOUT_US)
-                if (inputIndex >= 0) {
-                    val inputBuffer = mediaCodec.getInputBuffer(inputIndex)
-                    if (inputBuffer != null) {
-                        inputBuffer.clear()
-                        if (data.size <= inputBuffer.capacity()) {
-                            inputBuffer.put(data)
-                            val flags = if (keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                            mediaCodec.queueInputBuffer(inputIndex, 0, data.size, timestampUs, flags)
-                        } else {
-                            Log.w(TAG, "Frame size ${data.size} exceeds MediaCodec input capacity ${inputBuffer.capacity()}")
-                            mediaCodec.queueInputBuffer(inputIndex, 0, 0, timestampUs, 0)
-                        }
+            submitFrameLocked(data, timestampUs, keyframe, targetSurface, detectedMime)
+        }
+    }
+
+    private fun submitFrameLocked(
+        data: ByteArray,
+        timestampUs: Long,
+        keyframe: Boolean,
+        targetSurface: Surface,
+        detectedMime: String? = detectMimeTypeFromAnnexB(data)
+    ) {
+        if (codec == null) {
+            val mime = detectedMime ?: lastCsdMimeType ?: return
+            val csdBytes = if (lastCsdMimeType == mime) lastCsd else null
+            if (csdBytes == null || csdBytes.isEmpty()) {
+                return
+            }
+            if (!configureCodecLocked(mime, targetSurface, csdBytes)) return
+        }
+
+        val mediaCodec = codec ?: return
+        try {
+            val inputIndex = mediaCodec.dequeueInputBuffer(INPUT_TIMEOUT_US)
+            if (inputIndex >= 0) {
+                val inputBuffer = mediaCodec.getInputBuffer(inputIndex)
+                if (inputBuffer != null) {
+                    inputBuffer.clear()
+                    if (data.size <= inputBuffer.capacity()) {
+                        inputBuffer.put(data)
+                        val flags = if (keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                        mediaCodec.queueInputBuffer(inputIndex, 0, data.size, timestampUs, flags)
+                    } else {
+                        Log.w(TAG, "Frame size ${data.size} exceeds MediaCodec input capacity ${inputBuffer.capacity()}")
+                        mediaCodec.queueInputBuffer(inputIndex, 0, 0, timestampUs, 0)
                     }
                 }
-                drainOutputLocked(mediaCodec)
-            } catch (e: MediaCodec.CodecException) {
-                Log.e(TAG, "MediaCodec error on $activeCodecName (recoverable=${e.isRecoverable}): ${e.diagnosticInfo}", e)
-                activeCodecName?.let { failedCodecNames.add(it) }
-                fallbackToSoftware = true
-                releaseCodecLocked()
-            } catch (e: IllegalStateException) {
-                Log.e(TAG, "MediaCodec illegal state on $activeCodecName", e)
-                activeCodecName?.let { failedCodecNames.add(it) }
-                fallbackToSoftware = true
-                releaseCodecLocked()
-            } catch (t: Throwable) {
-                Log.e(TAG, "Unexpected decoder error on $activeCodecName", t)
-                activeCodecName?.let { failedCodecNames.add(it) }
-                releaseCodecLocked()
             }
+            drainOutputLocked(mediaCodec)
+        } catch (e: MediaCodec.CodecException) {
+            Log.e(TAG, "MediaCodec error on $activeCodecName (recoverable=${e.isRecoverable}): ${e.diagnosticInfo}", e)
+            activeCodecName?.let { failedCodecNames.add(it) }
+            fallbackToSoftware = true
+            releaseCodecLocked()
+        } catch (e: IllegalStateException) {
+            Log.e(TAG, "MediaCodec illegal state on $activeCodecName", e)
+            activeCodecName?.let { failedCodecNames.add(it) }
+            fallbackToSoftware = true
+            releaseCodecLocked()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Unexpected decoder error on $activeCodecName", t)
+            activeCodecName?.let { failedCodecNames.add(it) }
+            releaseCodecLocked()
+        }
+    }
+
+    fun reset() {
+        synchronized(lock) {
+            releaseCodecLocked()
+            lastCsd = null
+            lastCsdMimeType = null
+            pendingKeyframeData = null
+            pendingKeyframeTimestampUs = 0L
+            failedCodecNames.clear()
+            fallbackToSoftware = false
         }
     }
 
@@ -120,6 +157,8 @@ class VideoDecoder(
             releaseCodecLocked()
             lastCsd = null
             lastCsdMimeType = null
+            pendingKeyframeData = null
+            pendingKeyframeTimestampUs = 0L
             failedCodecNames.clear()
             fallbackToSoftware = false
             surface = null

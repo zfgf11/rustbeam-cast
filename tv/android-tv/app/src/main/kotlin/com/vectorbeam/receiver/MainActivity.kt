@@ -35,6 +35,17 @@ import kotlin.math.roundToInt
  */
 class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
+    private class SlotState(
+        val index: Int,
+        val surfaceView: SurfaceView,
+        val decoder: VideoDecoder,
+        var videoWidth: Int = 1920,
+        var videoHeight: Int = 1080,
+        @Volatile var connected: Boolean = false,
+        @Volatile var hasVideo: Boolean = false,
+        @Volatile var deviceName: String = ""
+    )
+
     private lateinit var rootContainer: FrameLayout
     private lateinit var surfaceView: SurfaceView
     private lateinit var pairingOverlay: LinearLayout
@@ -44,6 +55,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var statusTextView: TextView
 
     private lateinit var videoDecoder: VideoDecoder
+    private lateinit var slots: List<SlotState>
     private lateinit var audioPlayback: AudioPlayback
     private lateinit var discoveryAdvertiser: DiscoveryAdvertiser
 
@@ -56,7 +68,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var receiverHandle: Long = 0L
     private var videoWidth: Int = 1920
     private var videoHeight: Int = 1080
-    private var isStreaming: Boolean = false
+    @Volatile private var isStreaming: Boolean = false
     private var displayMode: TvDisplayMode = TvDisplayMode.SINGLE
     private var menuDialog: AlertDialog? = null
     private var licensesDialog: AlertDialog? = null
@@ -75,15 +87,60 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         discoveryAdvertiser = DiscoveryAdvertiser(this)
         videoDecoder = VideoDecoder { width, height ->
             runOnUiThread {
+                slots[0].videoWidth = width
+                slots[0].videoHeight = height
                 videoWidth = width
                 videoHeight = height
-                updateSurfaceAspectFit()
+                updateSlotAspectFit(0)
             }
         }
 
-        surfaceView.holder.addCallback(this)
+        slots = (0 until 4).map { idx ->
+            val sv = if (idx == 0) {
+                surfaceView
+            } else {
+                SurfaceView(this).apply {
+                    setZOrderMediaOverlay(false)
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        Gravity.CENTER
+                    )
+                }
+            }
+            val dec = if (idx == 0) {
+                videoDecoder
+            } else {
+                VideoDecoder { width, height ->
+                    runOnUiThread {
+                        slots[idx].videoWidth = width
+                        slots[idx].videoHeight = height
+                        updateSlotAspectFit(idx)
+                    }
+                }
+            }
+            SlotState(idx, sv, dec)
+        }
+
+        slots.forEach { slot ->
+            slot.surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    slot.decoder.setSurface(holder.surface)
+                    updateSlotAspectFit(slot.index)
+                }
+
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                    slot.decoder.setSurface(holder.surface)
+                }
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    slot.decoder.setSurface(null)
+                }
+            })
+        }
+
         rootContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            updateSurfaceAspectFit()
+            slots.forEach { updateSlotAspectFit(it.index) }
         }
 
         startReceiver()
@@ -97,9 +154,12 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val handle = receiverHandle
         receiverHandle = 0L
         if (handle != 0L && NativeBridge.isLoaded) {
+            NativeBridge.nativeReceiverSetSlotCallbacks(handle, null)
             NativeBridge.nativeReceiverStop(handle)
         }
-        if (::videoDecoder.isInitialized) {
+        if (::slots.isInitialized) {
+            slots.forEach { it.decoder.release() }
+        } else if (::videoDecoder.isInitialized) {
             videoDecoder.release()
         }
         if (::audioPlayback.isInitialized) {
@@ -138,17 +198,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
         val callback = object : NativeBridge.ReceiverCallback {
             override fun onEncodedFrame(data: ByteArray, timestampUs: Long, keyframe: Boolean) {
-                if (!isStreaming) {
-                    isStreaming = true
-                    runOnUiThread {
-                        if (displayMode == TvDisplayMode.SINGLE) {
-                            pairingOverlay.visibility = View.GONE
-                        } else {
-                            applyDisplayMode()
-                        }
-                    }
-                }
-                videoDecoder.submitFrame(data, timestampUs, keyframe)
+                // Handled per-slot by slotCallback (including slot 0) to avoid double-decoding.
             }
 
             override fun onAudioFrame(pcmData: ByteArray, timestampUs: Long) {
@@ -162,12 +212,57 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
                     else -> "Unencrypted"
                 }
                 runOnUiThread {
-                    statusTextView.text = String.format(
-                        "Streaming · %.1f fps · %.2f Mbps · %s",
-                        fps,
-                        mbps,
-                        modeLabel
-                    )
+                    if (slots[0].connected || slots[0].hasVideo) {
+                        statusTextView.text = String.format(
+                            "Streaming · %.1f fps · %.2f Mbps · %s",
+                            fps,
+                            mbps,
+                            modeLabel
+                        )
+                    }
+                }
+            }
+        }
+
+        val slotCallback = object : NativeBridge.SlotCallback {
+            override fun onSlotFrame(slot: Int, data: ByteArray, timestampUs: Long, keyframe: Boolean) {
+                if (slot !in slots.indices) return
+                val state = slots[slot]
+                if (!state.hasVideo) {
+                    state.hasVideo = true
+                    if (slot == 0) isStreaming = true
+                    runOnUiThread {
+                        if (displayMode == TvDisplayMode.SINGLE) {
+                            if (slot == 0) {
+                                pairingOverlay.visibility = View.GONE
+                            }
+                        } else {
+                            applyDisplayMode()
+                        }
+                    }
+                }
+                state.decoder.submitFrame(data, timestampUs, keyframe)
+            }
+
+            override fun onSlotEvent(slot: Int, connected: Boolean, deviceName: String) {
+                if (slot !in slots.indices) return
+                val state = slots[slot]
+                state.connected = connected
+                state.deviceName = if (connected) deviceName else ""
+                if (!connected) {
+                    state.hasVideo = false
+                    state.decoder.reset()
+                    if (slot == 0) isStreaming = false
+                }
+                runOnUiThread {
+                    if (displayMode == TvDisplayMode.SINGLE) {
+                        if (slot == 0 && !connected) {
+                            pairingOverlay.visibility = View.VISIBLE
+                            statusTextView.text = "${getString(R.string.status_waiting)} ($hostIp)"
+                        }
+                    } else {
+                        applyDisplayMode()
+                    }
                 }
             }
         }
@@ -189,6 +284,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         }
 
         receiverHandle = handle
+        NativeBridge.nativeReceiverSetSlotCallbacks(handle, slotCallback)
         val pairingUri = NativeBridge.nativeReceiverPairingUri(handle).orEmpty()
         val pin = NativeBridge.nativeReceiverPin(handle).orEmpty()
         val tcpPort = NativeBridge.nativeReceiverTcpPort(handle)
@@ -215,24 +311,31 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
      * Aspect-fit (letterboxing, no cropping) sizing for the [SurfaceView] within its current parent.
      */
     private fun updateSurfaceAspectFit() {
-        val parentView = (surfaceView.parent as? View) ?: rootContainer
+        updateSlotAspectFit(0)
+    }
+
+    private fun updateSlotAspectFit(slotIndex: Int) {
+        if (!::slots.isInitialized || slotIndex !in slots.indices) return
+        val slot = slots[slotIndex]
+        val sv = slot.surfaceView
+        val parentView = (sv.parent as? View) ?: rootContainer
         val containerW = parentView.width
         val containerH = parentView.height
-        if (containerW <= 0 || containerH <= 0 || videoWidth <= 0 || videoHeight <= 0) return
+        if (containerW <= 0 || containerH <= 0 || slot.videoWidth <= 0 || slot.videoHeight <= 0) return
 
         val scale = min(
-            containerW.toFloat() / videoWidth.toFloat(),
-            containerH.toFloat() / videoHeight.toFloat()
+            containerW.toFloat() / slot.videoWidth.toFloat(),
+            containerH.toFloat() / slot.videoHeight.toFloat()
         )
-        val fittedW = (videoWidth * scale).roundToInt().coerceAtLeast(1)
-        val fittedH = (videoHeight * scale).roundToInt().coerceAtLeast(1)
+        val fittedW = (slot.videoWidth * scale).roundToInt().coerceAtLeast(1)
+        val fittedH = (slot.videoHeight * scale).roundToInt().coerceAtLeast(1)
 
-        val params = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
+        val params = sv.layoutParams as? FrameLayout.LayoutParams ?: return
         if (params.width != fittedW || params.height != fittedH) {
             params.width = fittedW
             params.height = fittedH
             params.gravity = Gravity.CENTER
-            surfaceView.layoutParams = params
+            sv.layoutParams = params
         }
     }
 
@@ -245,22 +348,21 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             rootContainer.removeView(it)
             multiContainer = null
         }
+        slots.forEach { detachFromParent(it.surfaceView) }
 
         if (displayMode == TvDisplayMode.SINGLE) {
-            detachFromParent(surfaceView)
             surfaceView.layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
             )
             rootContainer.addView(surfaceView, 0)
-            pairingOverlay.visibility = if (isStreaming) View.GONE else View.VISIBLE
-            rootContainer.post { updateSurfaceAspectFit() }
+            pairingOverlay.visibility = if (slots[0].hasVideo) View.GONE else View.VISIBLE
+            rootContainer.post { updateSlotAspectFit(0) }
             return
         }
 
         pairingOverlay.visibility = View.GONE
-        detachFromParent(surfaceView)
 
         val bgColor = ContextCompat.getColor(this, R.color.vb_background)
         val container = LinearLayout(this).apply {
@@ -279,20 +381,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val pinSizeSp = if (isGrid) 22f else 28f
         val labelSizeSp = if (isGrid) 13f else 15f
 
-        val slot1 = buildSlotContainer(
-            slotNumber = 1,
-            isLiveSlot = isStreaming,
-            qrSizePx = qrSizePx,
-            pinSizeSp = pinSizeSp,
-            labelSizeSp = labelSizeSp
-        )
-        val slot2 = buildSlotContainer(
-            slotNumber = 2,
-            isLiveSlot = false,
-            qrSizePx = qrSizePx,
-            pinSizeSp = pinSizeSp,
-            labelSizeSp = labelSizeSp
-        )
+        val slot1 = buildSlotContainer(0, qrSizePx, pinSizeSp, labelSizeSp)
+        val slot2 = buildSlotContainer(1, qrSizePx, pinSizeSp, labelSizeSp)
 
         if (!isGrid) {
             val row = LinearLayout(this).apply {
@@ -327,20 +417,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 marginStart = dpToPx(4)
             })
 
-            val slot3 = buildSlotContainer(
-                slotNumber = 3,
-                isLiveSlot = false,
-                qrSizePx = qrSizePx,
-                pinSizeSp = pinSizeSp,
-                labelSizeSp = labelSizeSp
-            )
-            val slot4 = buildSlotContainer(
-                slotNumber = 4,
-                isLiveSlot = false,
-                qrSizePx = qrSizePx,
-                pinSizeSp = pinSizeSp,
-                labelSizeSp = labelSizeSp
-            )
+            val slot3 = buildSlotContainer(2, qrSizePx, pinSizeSp, labelSizeSp)
+            val slot4 = buildSlotContainer(3, qrSizePx, pinSizeSp, labelSizeSp)
 
             val bottomRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -365,21 +443,19 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
         multiContainer = container
         rootContainer.addView(container, 0)
-        if (isStreaming) {
-            slot1.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                updateSurfaceAspectFit()
-            }
-            slot1.post { updateSurfaceAspectFit() }
+        container.post {
+            slots.forEach { updateSlotAspectFit(it.index) }
         }
     }
 
     private fun buildSlotContainer(
-        slotNumber: Int,
-        isLiveSlot: Boolean,
+        slotIndex: Int,
         qrSizePx: Int,
         pinSizeSp: Float,
         labelSizeSp: Float
     ): FrameLayout {
+        val slotNumber = slotIndex + 1
+        val slot = slots[slotIndex]
         val primaryText = ContextCompat.getColor(this, R.color.vb_text_primary)
         val secondaryText = ContextCompat.getColor(this, R.color.vb_text_secondary)
 
@@ -391,14 +467,17 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             }
         }
 
-        if (isLiveSlot) {
-            detachFromParent(surfaceView)
-            surfaceView.layoutParams = FrameLayout.LayoutParams(
+        if (slot.hasVideo) {
+            detachFromParent(slot.surfaceView)
+            slot.surfaceView.layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
             )
-            tile.addView(surfaceView)
+            tile.addView(slot.surfaceView)
+            tile.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                updateSlotAspectFit(slotIndex)
+            }
             return tile
         }
 

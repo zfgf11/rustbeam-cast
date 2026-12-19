@@ -11,6 +11,11 @@ object NativeBridge {
         fun onStats(fps: Double, mbps: Double, securityMode: Int)
     }
 
+    interface SlotCallback {
+        fun onSlotFrame(slot: Int, data: ByteArray, timestampUs: Long, keyframe: Boolean)
+        fun onSlotEvent(slot: Int, connected: Boolean, deviceName: String)
+    }
+
     val isLoaded: Boolean
     val loadError: String?
 
@@ -43,6 +48,10 @@ object NativeBridge {
     external fun nativeReceiverTcpPort(handle: Long): Int
 
     external fun nativeReceiverMediaPort(handle: Long): Int
+
+    external fun nativeReceiverHasActiveClient(handle: Long): Boolean
+
+    external fun nativeReceiverSetSlotCallbacks(handle: Long, callback: SlotCallback?)
 
     external fun nativeReceiverStop(handle: Long)
 }
