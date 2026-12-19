@@ -166,6 +166,10 @@ class VideoDecoder(
                 codecName = fallback.name
             }
 
+            if (!fallbackToSoftware && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+                format.setInteger(MediaFormat.KEY_OPERATING_RATE, 120)
+            }
             Log.i(TAG, "Using decoder $codecName for $mimeType (fallback=$fallbackToSoftware, csd=${csdBytes.size}B)")
             mediaCodec.configure(format, targetSurface, null, 0)
             mediaCodec.start()
@@ -218,12 +222,19 @@ class VideoDecoder(
 
     private fun drainOutputLocked(mediaCodec: MediaCodec) {
         val bufferInfo = MediaCodec.BufferInfo()
+        var latestOutIndex = -1
         while (true) {
             val outIndex = mediaCodec.dequeueOutputBuffer(bufferInfo, 0)
             when {
                 outIndex >= 0 -> {
-                    val render = bufferInfo.size > 0
-                    mediaCodec.releaseOutputBuffer(outIndex, render)
+                    if (bufferInfo.size > 0) {
+                        if (latestOutIndex >= 0) {
+                            mediaCodec.releaseOutputBuffer(latestOutIndex, false)
+                        }
+                        latestOutIndex = outIndex
+                    } else {
+                        mediaCodec.releaseOutputBuffer(outIndex, false)
+                    }
                 }
                 outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val format = mediaCodec.outputFormat
@@ -239,6 +250,9 @@ class VideoDecoder(
                 outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> break
                 else -> break
             }
+        }
+        if (latestOutIndex >= 0) {
+            mediaCodec.releaseOutputBuffer(latestOutIndex, true)
         }
     }
 
