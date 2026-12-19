@@ -11,8 +11,8 @@ android {
         applicationId = "com.vectorbeam.receiver"
         minSdk = 25
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         ndk {
             // Fire TV Stick 4K / Max / Cube and modern Android TV devices are arm64-v8a or armeabi-v7a.
