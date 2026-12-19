@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -15,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -48,6 +50,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var videoWidth: Int = 1920
     private var videoHeight: Int = 1080
     private var isStreaming: Boolean = false
+    private var licensesDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -408,5 +411,48 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     private fun dpToPx(dp: Int): Int {
         return (dp * resources.displayMetrics.density).roundToInt()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU ||
+            keyCode == KeyEvent.KEYCODE_INFO ||
+            keyCode == KeyEvent.KEYCODE_SETTINGS
+        ) {
+            toggleLicensesDialog()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun toggleLicensesDialog() {
+        val current = licensesDialog
+        if (current != null && current.isShowing) {
+            current.dismiss()
+            licensesDialog = null
+            return
+        }
+        val text = buildString {
+            appendLine("RustBeam Cast TV (MIT)")
+            appendLine("https://github.com/zfgf11/rustbeam-cast")
+            appendLine()
+            appendLine("Powered by RustBeam Protocol (MPL-2.0)")
+            appendLine("rustbeam, rustbeam-media, rustbeam-net, rustbeam-ctrl")
+            appendLine("https://github.com/zfgf11/rustbeam")
+            appendLine()
+            appendLine("Third-Party Open Source Crates:")
+            appendLine("• tokio (MIT)")
+            appendLine("• ed25519-dalek, x25519-dalek, curve25519-dalek (BSD-3-Clause)")
+            appendLine("• chacha20poly1305, ml-kem (Apache-2.0 OR MIT)")
+            appendLine("• hkdf, hmac, sha2, sha3 (MIT OR Apache-2.0)")
+            appendLine("• reed-solomon-erasure (MIT)")
+            appendLine("• serde, thiserror, zeroize (MIT OR Apache-2.0)")
+            appendLine("• mdns-sd (Apache-2.0 OR MIT)")
+        }
+        licensesDialog = AlertDialog.Builder(this)
+            .setTitle("Open Source Licenses")
+            .setMessage(text)
+            .setPositiveButton("Close") { dialog, _ -> dialog.dismiss() }
+            .setOnDismissListener { licensesDialog = null }
+            .show()
     }
 }

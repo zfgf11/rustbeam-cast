@@ -713,11 +713,23 @@
   }
 
   function handleBackKey() {
+    var modal = document.getElementById('licensesModal');
+    if (modal && !modal.hidden) {
+      modal.hidden = true;
+      return true;
+    }
     if (isPlayerActive || isConnecting || ws) {
       disconnect('Returned to connect screen.', 'normal');
       return true;
     }
     return false;
+  }
+
+  function toggleLicensesModal() {
+    var modal = document.getElementById('licensesModal');
+    if (modal) {
+      modal.hidden = !modal.hidden;
+    }
   }
 
   function registerTizenKeys() {
@@ -734,6 +746,13 @@
   document.addEventListener('keydown', function (ev) {
     var code = ev.keyCode || ev.which;
     var key = ev.key || '';
+
+    // Menu / Info remote keys (82 Android/web, 457 LG webOS Info, 10182 Tizen Menu)
+    if (key === 'ContextMenu' || key === 'Info' || code === 82 || code === 457 || code === 10182) {
+      toggleLicensesModal();
+      ev.preventDefault();
+      return;
+    }
 
     // Back / Escape: Escape (27), LG webOS Back (461), Samsung Tizen Return (10009)
     if (key === 'Escape' || key === 'GoBack' || key === 'Back' || code === 27 || code === 461 || code === 10009) {

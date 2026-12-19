@@ -11,6 +11,7 @@ struct RustBeamTVApp: App {
 
 struct ContentView: View {
     @StateObject private var receiver = TVReceiverController()
+    @State private var showLicenses = false
 
     var body: some View {
         ZStack {
@@ -26,6 +27,11 @@ struct ContentView: View {
                 PairingOverlayView(receiver: receiver)
                     .transition(.opacity)
             }
+
+            if showLicenses {
+                TVLicensesOverlay()
+                    .transition(.opacity)
+            }
         }
         .background(Color.black)
         .onAppear {
@@ -35,9 +41,17 @@ struct ContentView: View {
             receiver.stop()
         }
         .onExitCommand {
-            if receiver.isReceivingVideo && !receiver.isShowingPairingOverlay {
+            if showLicenses {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showLicenses = false
+                }
+            } else if receiver.isReceivingVideo && !receiver.isShowingPairingOverlay {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     receiver.showPairingOverlay()
+                }
+            } else {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showLicenses = true
                 }
             }
         }
@@ -106,5 +120,52 @@ private struct PairingOverlayView: View {
             return "\(receiver.status) · \(Int(receiver.fps.rounded())) fps · \(String(format: "%.1f", receiver.mbps)) Mbps · \(receiver.securityLabel)"
         }
         return receiver.status
+    }
+}
+
+private struct TVLicensesOverlay: View {
+    private let entries: [(String, String)] = [
+        ("RustBeam Cast TV", "MIT"),
+        ("rustbeam / rustbeam-media / rustbeam-net / rustbeam-ctrl", "MPL-2.0"),
+        ("tokio", "MIT"),
+        ("ed25519-dalek / x25519-dalek / curve25519-dalek", "BSD-3-Clause"),
+        ("chacha20poly1305 / ml-kem", "Apache-2.0 OR MIT"),
+        ("hkdf / hmac / sha2 / sha3", "MIT OR Apache-2.0"),
+        ("reed-solomon-erasure", "MIT"),
+        ("serde / thiserror / zeroize", "MIT OR Apache-2.0"),
+        ("mdns-sd", "Apache-2.0 OR MIT"),
+    ]
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.95).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Open Source Licenses")
+                    .font(.system(size: 46, weight: .semibold))
+                    .foregroundColor(.white)
+                Text("Source: https://github.com/zfgf11/rustbeam  ·  https://github.com/zfgf11/rustbeam-cast")
+                    .font(.system(size: 24))
+                    .foregroundColor(.white.opacity(0.65))
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(entries, id: \.0) { name, license in
+                        HStack {
+                            Text(name)
+                                .font(.system(size: 24, design: .monospaced))
+                                .foregroundColor(.white)
+                            Spacer()
+                            Text(license)
+                                .font(.system(size: 22))
+                                .foregroundColor(.white.opacity(0.65))
+                        }
+                    }
+                }
+                Text("Press Menu to close")
+                    .font(.system(size: 22))
+                    .foregroundColor(.white.opacity(0.45))
+                    .padding(.top, 12)
+            }
+            .padding(96)
+            .frame(maxWidth: 1400, alignment: .leading)
+        }
     }
 }
