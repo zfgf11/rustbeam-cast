@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -46,11 +47,22 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var audioPlayback: AudioPlayback
     private lateinit var discoveryAdvertiser: DiscoveryAdvertiser
 
+    private enum class TvDisplayMode {
+        SINGLE,
+        SPLIT_2UP,
+        GRID_2X2
+    }
+
     private var receiverHandle: Long = 0L
     private var videoWidth: Int = 1920
     private var videoHeight: Int = 1080
     private var isStreaming: Boolean = false
+    private var displayMode: TvDisplayMode = TvDisplayMode.SINGLE
+    private var menuDialog: AlertDialog? = null
     private var licensesDialog: AlertDialog? = null
+    private var multiContainer: LinearLayout? = null
+    private var activePairingUri: String = ""
+    private var activePin: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,7 +141,11 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 if (!isStreaming) {
                     isStreaming = true
                     runOnUiThread {
-                        pairingOverlay.visibility = View.GONE
+                        if (displayMode == TvDisplayMode.SINGLE) {
+                            pairingOverlay.visibility = View.GONE
+                        } else {
+                            applyDisplayMode()
+                        }
                     }
                 }
                 videoDecoder.submitFrame(data, timestampUs, keyframe)
@@ -176,11 +192,16 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val pairingUri = NativeBridge.nativeReceiverPairingUri(handle).orEmpty()
         val pin = NativeBridge.nativeReceiverPin(handle).orEmpty()
         val tcpPort = NativeBridge.nativeReceiverTcpPort(handle)
+        activePairingUri = pairingUri
+        activePin = pin
 
         pinTextView.text = formatPin(pin)
         qrImageView.setImageBitmap(QrCodeGenerator.generate(pairingUri, dpToPx(280)))
         statusTextView.text = "${getString(R.string.status_waiting)} ($hostIp:$tcpPort)"
         statusTextView.setTextColor(ContextCompat.getColor(this, R.color.vb_status_ready))
+        if (displayMode != TvDisplayMode.SINGLE) {
+            applyDisplayMode()
+        }
 
         discoveryAdvertiser.start(
             serviceName = deviceName,
@@ -191,11 +212,12 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     /**
-     * Aspect-fit (letterboxing, no cropping) sizing for the full-screen [SurfaceView].
+     * Aspect-fit (letterboxing, no cropping) sizing for the [SurfaceView] within its current parent.
      */
     private fun updateSurfaceAspectFit() {
-        val containerW = rootContainer.width
-        val containerH = rootContainer.height
+        val parentView = (surfaceView.parent as? View) ?: rootContainer
+        val containerW = parentView.width
+        val containerH = parentView.height
         if (containerW <= 0 || containerH <= 0 || videoWidth <= 0 || videoHeight <= 0) return
 
         val scale = min(
@@ -205,13 +227,238 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         val fittedW = (videoWidth * scale).roundToInt().coerceAtLeast(1)
         val fittedH = (videoHeight * scale).roundToInt().coerceAtLeast(1)
 
-        val params = surfaceView.layoutParams as FrameLayout.LayoutParams
+        val params = surfaceView.layoutParams as? FrameLayout.LayoutParams ?: return
         if (params.width != fittedW || params.height != fittedH) {
             params.width = fittedW
             params.height = fittedH
             params.gravity = Gravity.CENTER
             surfaceView.layoutParams = params
         }
+    }
+
+    private fun detachFromParent(view: View) {
+        (view.parent as? ViewGroup)?.removeView(view)
+    }
+
+    private fun applyDisplayMode() {
+        multiContainer?.let {
+            rootContainer.removeView(it)
+            multiContainer = null
+        }
+
+        if (displayMode == TvDisplayMode.SINGLE) {
+            detachFromParent(surfaceView)
+            surfaceView.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+            rootContainer.addView(surfaceView, 0)
+            pairingOverlay.visibility = if (isStreaming) View.GONE else View.VISIBLE
+            rootContainer.post { updateSurfaceAspectFit() }
+            return
+        }
+
+        pairingOverlay.visibility = View.GONE
+        detachFromParent(surfaceView)
+
+        val bgColor = ContextCompat.getColor(this, R.color.vb_background)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgColor)
+            val pad = dpToPx(8)
+            setPadding(pad, pad, pad, pad)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val isGrid = displayMode == TvDisplayMode.GRID_2X2
+        val qrSizePx = if (isGrid) dpToPx(104) else dpToPx(148)
+        val pinSizeSp = if (isGrid) 22f else 28f
+        val labelSizeSp = if (isGrid) 13f else 15f
+
+        val slot1 = buildSlotContainer(
+            slotNumber = 1,
+            isLiveSlot = isStreaming,
+            qrSizePx = qrSizePx,
+            pinSizeSp = pinSizeSp,
+            labelSizeSp = labelSizeSp
+        )
+        val slot2 = buildSlotContainer(
+            slotNumber = 2,
+            isLiveSlot = false,
+            qrSizePx = qrSizePx,
+            pinSizeSp = pinSizeSp,
+            labelSizeSp = labelSizeSp
+        )
+
+        if (!isGrid) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            row.addView(slot1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dpToPx(4)
+            })
+            row.addView(slot2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dpToPx(4)
+            })
+            container.addView(row)
+        } else {
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                ).apply {
+                    bottomMargin = dpToPx(4)
+                }
+            }
+            topRow.addView(slot1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dpToPx(4)
+            })
+            topRow.addView(slot2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dpToPx(4)
+            })
+
+            val slot3 = buildSlotContainer(
+                slotNumber = 3,
+                isLiveSlot = false,
+                qrSizePx = qrSizePx,
+                pinSizeSp = pinSizeSp,
+                labelSizeSp = labelSizeSp
+            )
+            val slot4 = buildSlotContainer(
+                slotNumber = 4,
+                isLiveSlot = false,
+                qrSizePx = qrSizePx,
+                pinSizeSp = pinSizeSp,
+                labelSizeSp = labelSizeSp
+            )
+
+            val bottomRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                ).apply {
+                    topMargin = dpToPx(4)
+                }
+            }
+            bottomRow.addView(slot3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dpToPx(4)
+            })
+            bottomRow.addView(slot4, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dpToPx(4)
+            })
+
+            container.addView(topRow)
+            container.addView(bottomRow)
+        }
+
+        multiContainer = container
+        rootContainer.addView(container, 0)
+        if (isStreaming) {
+            slot1.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                updateSurfaceAspectFit()
+            }
+            slot1.post { updateSurfaceAspectFit() }
+        }
+    }
+
+    private fun buildSlotContainer(
+        slotNumber: Int,
+        isLiveSlot: Boolean,
+        qrSizePx: Int,
+        pinSizeSp: Float,
+        labelSizeSp: Float
+    ): FrameLayout {
+        val primaryText = ContextCompat.getColor(this, R.color.vb_text_primary)
+        val secondaryText = ContextCompat.getColor(this, R.color.vb_text_secondary)
+
+        val tile = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(0xFF000000.toInt())
+                setStroke(dpToPx(1), 0xFF222222.toInt())
+                cornerRadius = dpToPx(8).toFloat()
+            }
+        }
+
+        if (isLiveSlot) {
+            detachFromParent(surfaceView)
+            surfaceView.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+            tile.addView(surfaceView)
+            return tile
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+
+        if (activePairingUri.isNotEmpty()) {
+            val qrBg = GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt())
+                cornerRadius = dpToPx(10).toFloat()
+            }
+            val qrView = ImageView(this).apply {
+                background = qrBg
+                setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(QrCodeGenerator.generate(activePairingUri, qrSizePx))
+                layoutParams = LinearLayout.LayoutParams(qrSizePx, qrSizePx)
+            }
+            content.addView(qrView)
+        }
+
+        val pinView = TextView(this).apply {
+            text = if (activePin.isNotEmpty()) formatPin(activePin) else "------"
+            setTextColor(primaryText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, pinSizeSp)
+            typeface = Typeface.MONOSPACE
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dpToPx(14)
+            }
+        }
+        content.addView(pinView)
+
+        val slotLabel = TextView(this).apply {
+            text = "Slot $slotNumber · Waiting for sender…"
+            setTextColor(secondaryText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSizeSp)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dpToPx(6)
+            }
+        }
+        content.addView(slotLabel)
+
+        tile.addView(content)
+        return tile
     }
 
     private fun buildUi() {
@@ -418,10 +665,57 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             keyCode == KeyEvent.KEYCODE_INFO ||
             keyCode == KeyEvent.KEYCODE_SETTINGS
         ) {
-            toggleLicensesDialog()
+            toggleMenuDialog()
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    private fun toggleMenuDialog() {
+        val current = menuDialog
+        if (current != null && current.isShowing) {
+            current.dismiss()
+            menuDialog = null
+            return
+        }
+        val items = arrayOf(
+            menuItemLabel("Single Device (Default)", displayMode == TvDisplayMode.SINGLE),
+            menuItemLabel("Multi-Device: 2-Up Split", displayMode == TvDisplayMode.SPLIT_2UP),
+            menuItemLabel("Multi-Device: 2×2 Grid", displayMode == TvDisplayMode.GRID_2X2),
+            "Open Source Licenses"
+        )
+        menuDialog = AlertDialog.Builder(this)
+            .setTitle("RustBeam Cast TV")
+            .setItems(items) { dialog, which ->
+                dialog.dismiss()
+                when (which) {
+                    0 -> {
+                        if (displayMode != TvDisplayMode.SINGLE) {
+                            displayMode = TvDisplayMode.SINGLE
+                            applyDisplayMode()
+                        }
+                    }
+                    1 -> {
+                        if (displayMode != TvDisplayMode.SPLIT_2UP) {
+                            displayMode = TvDisplayMode.SPLIT_2UP
+                            applyDisplayMode()
+                        }
+                    }
+                    2 -> {
+                        if (displayMode != TvDisplayMode.GRID_2X2) {
+                            displayMode = TvDisplayMode.GRID_2X2
+                            applyDisplayMode()
+                        }
+                    }
+                    3 -> toggleLicensesDialog()
+                }
+            }
+            .setOnDismissListener { menuDialog = null }
+            .show()
+    }
+
+    private fun menuItemLabel(title: String, selected: Boolean): String {
+        return if (selected) "✓  $title" else "    $title"
     }
 
     private fun toggleLicensesDialog() {

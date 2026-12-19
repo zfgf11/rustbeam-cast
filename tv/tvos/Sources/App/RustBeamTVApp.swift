@@ -9,8 +9,18 @@ struct RustBeamTVApp: App {
     }
 }
 
+private enum TVDisplayMode: String, CaseIterable, Identifiable {
+    case single = "Single Device"
+    case split2Up = "2-Up Split"
+    case grid2x2 = "2×2 Grid"
+
+    var id: String { rawValue }
+}
+
 struct ContentView: View {
     @StateObject private var receiver = TVReceiverController()
+    @State private var displayMode: TVDisplayMode = .single
+    @State private var showMenu = false
     @State private var showLicenses = false
 
     var body: some View {
@@ -18,14 +28,38 @@ struct ContentView: View {
             Color.black
                 .ignoresSafeArea()
 
-            if receiver.isReceivingVideo {
-                TVVideoDisplayView(displayLayer: receiver.displayLayer)
-                    .ignoresSafeArea()
+            if displayMode == .single {
+                if receiver.isReceivingVideo {
+                    TVVideoDisplayView(displayLayer: receiver.displayLayer)
+                        .ignoresSafeArea()
+                }
+
+                if receiver.isShowingPairingOverlay || !receiver.isReceivingVideo {
+                    PairingOverlayView(receiver: receiver)
+                        .transition(.opacity)
+                }
+            } else {
+                MultiDeviceGridView(receiver: receiver, displayMode: displayMode)
+                    .transition(.opacity)
             }
 
-            if receiver.isShowingPairingOverlay || !receiver.isReceivingVideo {
-                PairingOverlayView(receiver: receiver)
-                    .transition(.opacity)
+            if showMenu {
+                TVMenuOverlay(
+                    displayMode: $displayMode,
+                    onSelectMode: { mode in
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            displayMode = mode
+                            showMenu = false
+                        }
+                    },
+                    onOpenLicenses: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showMenu = false
+                            showLicenses = true
+                        }
+                    }
+                )
+                .transition(.opacity)
             }
 
             if showLicenses {
@@ -45,18 +79,22 @@ struct ContentView: View {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     showLicenses = false
                 }
-            } else if receiver.isReceivingVideo && !receiver.isShowingPairingOverlay {
+            } else if showMenu {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showMenu = false
+                }
+            } else if displayMode == .single && receiver.isReceivingVideo && !receiver.isShowingPairingOverlay {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     receiver.showPairingOverlay()
                 }
             } else {
                 withAnimation(.easeInOut(duration: 0.2)) {
-                    showLicenses = true
+                    showMenu.toggle()
                 }
             }
         }
         .onPlayPauseCommand {
-            if receiver.isReceivingVideo && receiver.isShowingPairingOverlay {
+            if displayMode == .single && receiver.isReceivingVideo && receiver.isShowingPairingOverlay {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     receiver.resumeVideoIfActive()
                 }
@@ -120,6 +158,162 @@ private struct PairingOverlayView: View {
             return "\(receiver.status) · \(Int(receiver.fps.rounded())) fps · \(String(format: "%.1f", receiver.mbps)) Mbps · \(receiver.securityLabel)"
         }
         return receiver.status
+    }
+}
+
+private struct MultiDeviceGridView: View {
+    @ObservedObject var receiver: TVReceiverController
+    let displayMode: TVDisplayMode
+
+    var body: some View {
+        let isGrid = displayMode == .grid2x2
+        let qrSize: CGFloat = isGrid ? 160 : 220
+        let pinFontSize: CGFloat = isGrid ? 36 : 48
+        let labelFontSize: CGFloat = isGrid ? 20 : 24
+
+        ZStack {
+            Color.black
+                .ignoresSafeArea()
+
+            if isGrid {
+                VStack(spacing: 16) {
+                    HStack(spacing: 16) {
+                        slotView(slotIndex: 0, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                        slotView(slotIndex: 1, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                    }
+                    HStack(spacing: 16) {
+                        slotView(slotIndex: 2, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                        slotView(slotIndex: 3, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                    }
+                }
+                .padding(24)
+            } else {
+                HStack(spacing: 16) {
+                    slotView(slotIndex: 0, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                    slotView(slotIndex: 1, qrSize: qrSize, pinFontSize: pinFontSize, labelFontSize: labelFontSize)
+                }
+                .padding(24)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slotView(slotIndex: Int, qrSize: CGFloat, pinFontSize: CGFloat, labelFontSize: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.black)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color.white.opacity(0.14), lineWidth: 1.5)
+                )
+
+            if slotIndex == 0 && receiver.isReceivingVideo {
+                TVVideoDisplayView(displayLayer: receiver.displayLayer)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            } else {
+                VStack(spacing: 18) {
+                    if let qrImage = QRCodeGenerator.generate(from: receiver.pairingURI) {
+                        Image(uiImage: qrImage)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: qrSize, height: qrSize)
+                            .padding(12)
+                            .background(Color.white)
+                            .cornerRadius(12)
+                    } else {
+                        ProgressView()
+                            .tint(.white)
+                            .frame(width: qrSize + 24, height: qrSize + 24)
+                    }
+
+                    Text(receiver.formattedPIN)
+                        .font(.system(size: pinFontSize, weight: .bold, design: .monospaced))
+                        .foregroundColor(.white)
+                        .tracking(4)
+
+                    Text("Slot \(slotIndex + 1) · Waiting for sender…")
+                        .font(.system(size: labelFontSize, weight: .regular))
+                        .foregroundColor(.white.opacity(0.65))
+                }
+                .padding(20)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct TVMenuOverlay: View {
+    @Binding var displayMode: TVDisplayMode
+    let onSelectMode: (TVDisplayMode) -> Void
+    let onOpenLicenses: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.92)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 28) {
+                Text("Display Mode")
+                    .font(.system(size: 46, weight: .semibold))
+                    .foregroundColor(.white)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(TVDisplayMode.allCases) { mode in
+                        Button {
+                            onSelectMode(mode)
+                        } label: {
+                            HStack(spacing: 20) {
+                                Image(systemName: displayMode == mode ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 30))
+                                    .foregroundColor(displayMode == mode ? .white : .white.opacity(0.45))
+
+                                Text(mode.rawValue)
+                                    .font(.system(size: 32, weight: displayMode == mode ? .semibold : .regular))
+                                    .foregroundColor(.white)
+
+                                Spacer()
+                            }
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 18)
+                            .frame(maxWidth: 680)
+                        }
+                        .buttonStyle(.card)
+                    }
+                }
+
+                Divider()
+                    .background(Color.white.opacity(0.2))
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: 680)
+
+                Button {
+                    onOpenLicenses()
+                } label: {
+                    HStack(spacing: 20) {
+                        Image(systemName: "doc.text")
+                            .font(.system(size: 28))
+                            .foregroundColor(.white.opacity(0.8))
+
+                        Text("Open Source Licenses")
+                            .font(.system(size: 30, weight: .regular))
+                            .foregroundColor(.white)
+
+                        Spacer()
+                    }
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: 680)
+                }
+                .buttonStyle(.card)
+
+                Text("Press Menu to close")
+                    .font(.system(size: 22))
+                    .foregroundColor(.white.opacity(0.45))
+                    .padding(.top, 8)
+            }
+            .padding(96)
+        }
     }
 }
 
