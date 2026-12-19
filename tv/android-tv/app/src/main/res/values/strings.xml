@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RustBeam Cast Receiver</string>
+    <string name="pairing_title">Pair with RustBeam Cast</string>
+    <string name="pairing_subtitle">Scan the QR code or select this TV in RustBeam Cast on your Mac, iPad, or PC and enter the PIN.</string>
+    <string name="pin_label">PAIRING PIN</string>
+    <string name="device_label">DEVICE</string>
+    <string name="status_initializing">Starting receiver…</string>
+    <string name="status_waiting">Waiting for sender connection…</string>
+    <string name="status_no_network">No local network interface found</string>
+</resources>

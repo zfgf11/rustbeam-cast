@@ -1,0 +1,46 @@
+name: RustBeamTV
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+  bundleIdPrefix: me.vectorbeam.tvos
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TVOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "3"
+
+targets:
+  RustBeamTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Sources/App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.vectorbeam.tvos
+        SWIFT_OBJC_BRIDGING_HEADER: $(SRCROOT)/Sources/App/Bridging-Header.h
+        LIBRARY_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../../target/aarch64-apple-tvos/release
+        LIBRARY_SEARCH_PATHS[sdk=appletvsimulator*]:
+          - $(inherited)
+          - $(SRCROOT)/../../target/aarch64-apple-tvos-sim/release
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -lvb_ffi
+          - -lc++
+          - -framework
+          - Security
+          - -framework
+          - SystemConfiguration
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: RustBeam Cast
+        NSLocalNetworkUsageDescription: "RustBeam Cast advertises this Apple TV on your local network so nearby devices can cast their screen."
+        NSBonjourServices:
+          - _vectorbeam._udp
+        UIRequiredDeviceCapabilities:
+          - arm64

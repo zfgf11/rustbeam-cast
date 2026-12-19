@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vb_background">#000000</color>
+    <color name="vb_surface">#141A26</color>
+    <color name="vb_surface_border">#253047</color>
+    <color name="vb_accent">#E04F26</color>
+    <color name="vb_text_primary">#F8FAFC</color>
+    <color name="vb_text_secondary">#94A3B8</color>
+    <color name="vb_status_ready">#34D399</color>
+    <color name="vb_status_error">#F87171</color>
+</resources>

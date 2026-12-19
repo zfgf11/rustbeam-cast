@@ -4,7 +4,7 @@
 
 # RustBeam Cast (Open Source · MIT)
 
-An open-source, Wayland-first desktop client for the [VectorBeam](https://github.com/zfgf11/vectorbeam) wireless display protocol.
+An open-source, Wayland-first desktop and TV receiver suite for the [RustBeam](https://github.com/zfgf11/rustbeam) network display protocol.
 
 ## Features
 
@@ -50,3 +50,9 @@ On Debian, Ubuntu, Raspberry Pi OS, or ChromeOS Crostini, run the helper script 
 - **Display:** Crostini exposes Wayland and X11 via Sommelier (`WAYLAND_DISPLAY` / `DISPLAY` are configured automatically).
 - **Screen capture:** Because Crostini runs inside an isolated container, receiving and LAN discovery work inside Linux, while capturing the full ChromeOS host desktop may be restricted by XDG portal availability.
 - **Audio & GPU:** Audio routes through the Crostini PipeWire/PulseAudio bridge; enable GPU acceleration in ChromeOS settings/flags if rendering falls back to software GL.
+
+## TV Receiver Apps (Open Source · MIT)
+
+- **[`tv/android-tv`](tv/android-tv)** — Native Android TV / Fire TV receiver (pure `#000000` pairing screen with QR code, 6-digit PIN, mDNS discovery, hardware `MediaCodec` decode, and audio playback).
+- **[`tv/tvos`](tv/tvos)** — Native Apple TV (`tvOS 17+`) receiver (`RustBeamTV.xcodeproj`, `VideoToolbox` decode, Bonjour `_vectorbeam._udp`, and Siri Remote controls). Includes `Sources/App/vb_ffi.h`.
+- **[`tv/smart-tv`](tv/smart-tv)** — LG **webOS** and Samsung **Tizen TV** web receiver packages connecting to the Browser Link WebSocket endpoint (`ws://<host>:<port>/ws?pin=...`).

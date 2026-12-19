@@ -1,0 +1,342 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0C9E659502EAFC13757FB929 /* RustBeamTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FE694FA85F67236C1B922A /* RustBeamTVApp.swift */; };
+		85D780CF40FD957FA408BF0C /* TVReceiverController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E13E4BDECE1CEB2AD927D507 /* TVReceiverController.swift */; };
+		9E1B17D53805E14AA4602206 /* QRCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78EE0D07989F1B5B127452C0 /* QRCodeGenerator.swift */; };
+		C7F7E5BFC5A2A3FC444D44E3 /* LocalDiscoveryAdvertiser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E0655F0498C1CFB626F0DB /* LocalDiscoveryAdvertiser.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		004646A821402B14C6A10AF4 /* Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Bridging-Header.h"; sourceTree = "<group>"; };
+		78EE0D07989F1B5B127452C0 /* QRCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeGenerator.swift; sourceTree = "<group>"; };
+		95E0655F0498C1CFB626F0DB /* LocalDiscoveryAdvertiser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalDiscoveryAdvertiser.swift; sourceTree = "<group>"; };
+		A702957354E8CAABF61E6FD2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A8AE6AAFA7F3DD9713D8E59F /* RustBeamTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RustBeamTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0FE694FA85F67236C1B922A /* RustBeamTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustBeamTVApp.swift; sourceTree = "<group>"; };
+		E13E4BDECE1CEB2AD927D507 /* TVReceiverController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVReceiverController.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1ABE7FCC7B6E4C4E2E7A597D = {
+			isa = PBXGroup;
+			children = (
+				521E4811E9A828F84F3E6388 /* Sources */,
+				332FF0469898E4F4D9E13B55 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		332FF0469898E4F4D9E13B55 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A8AE6AAFA7F3DD9713D8E59F /* RustBeamTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		521E4811E9A828F84F3E6388 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				F8B2CFA95435FBB1F828F2B4 /* App */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		F8B2CFA95435FBB1F828F2B4 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				004646A821402B14C6A10AF4 /* Bridging-Header.h */,
+				A702957354E8CAABF61E6FD2 /* Info.plist */,
+				95E0655F0498C1CFB626F0DB /* LocalDiscoveryAdvertiser.swift */,
+				78EE0D07989F1B5B127452C0 /* QRCodeGenerator.swift */,
+				D0FE694FA85F67236C1B922A /* RustBeamTVApp.swift */,
+				E13E4BDECE1CEB2AD927D507 /* TVReceiverController.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		72FEC5630F0C21716DF8C4FA /* RustBeamTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E037E72CF93BA810FE56A181 /* Build configuration list for PBXNativeTarget "RustBeamTV" */;
+			buildPhases = (
+				01D6D7CDFA39C5D23B98C26A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RustBeamTV;
+			packageProductDependencies = (
+			);
+			productName = RustBeamTV;
+			productReference = A8AE6AAFA7F3DD9713D8E59F /* RustBeamTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		242FE1F0CF2478F32377E636 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = FADB4A286772ACEAAC35207C /* Build configuration list for PBXProject "RustBeamTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1ABE7FCC7B6E4C4E2E7A597D;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 332FF0469898E4F4D9E13B55 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				72FEC5630F0C21716DF8C4FA /* RustBeamTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		01D6D7CDFA39C5D23B98C26A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C7F7E5BFC5A2A3FC444D44E3 /* LocalDiscoveryAdvertiser.swift in Sources */,
+				9E1B17D53805E14AA4602206 /* QRCodeGenerator.swift in Sources */,
+				0C9E659502EAFC13757FB929 /* RustBeamTVApp.swift in Sources */,
+				85D780CF40FD957FA408BF0C /* TVReceiverController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		408751B2B9C78998203F9769 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = Sources/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../target/aarch64-apple-tvos/release",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=appletvsimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../target/aarch64-apple-tvos-sim/release",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lvb_ffi",
+					"-lc++",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.vectorbeam.tvos;
+				SDKROOT = appletvos;
+				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Sources/App/Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		47F25883D9B43854AFDE09DA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		A3640786666E14AE97C14C56 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		FF2BA3F3A41B7D985ACA544B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = Sources/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../target/aarch64-apple-tvos/release",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=appletvsimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../target/aarch64-apple-tvos-sim/release",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lvb_ffi",
+					"-lc++",
+					"-framework",
+					Security,
+					"-framework",
+					SystemConfiguration,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.vectorbeam.tvos;
+				SDKROOT = appletvos;
+				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Sources/App/Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E037E72CF93BA810FE56A181 /* Build configuration list for PBXNativeTarget "RustBeamTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				408751B2B9C78998203F9769 /* Debug */,
+				FF2BA3F3A41B7D985ACA544B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FADB4A286772ACEAAC35207C /* Build configuration list for PBXProject "RustBeamTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				47F25883D9B43854AFDE09DA /* Debug */,
+				A3640786666E14AE97C14C56 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 242FE1F0CF2478F32377E636 /* Project object */;
+}

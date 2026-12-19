@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>RustBeam TV Receiver</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="connectScreen" class="screen active" aria-label="Connect to RustBeam Cast">
+    <div class="connect-shell">
+      <header class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>RustBeam</h1>
+          <p class="subtitle">Browser Link TV Receiver</p>
+        </div>
+      </header>
+
+      <section class="panel" aria-label="Connection details">
+        <div class="field">
+          <label for="hostInput">Sender Host URL</label>
+          <input
+            id="hostInput"
+            class="focusable"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="http://192.168.1.10:8080"
+            data-nav="host"
+          >
+        </div>
+
+        <div class="field">
+          <label for="pinInput">6-Digit PIN</label>
+          <input
+            id="pinInput"
+            class="focusable pin-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+            placeholder="000000"
+            data-nav="pin"
+          >
+        </div>
+
+        <div class="actions">
+          <button id="connectBtn" class="focusable btn-primary" type="button" data-nav="connect">
+            Connect
+          </button>
+          <button id="clearHostBtn" class="focusable btn-secondary" type="button" data-nav="clear">
+            Clear Saved Host
+          </button>
+        </div>
+
+        <div id="statusBar" class="status-bar" role="status" aria-live="polite">
+          Ready. Use D-pad arrows and Enter to connect.
+        </div>
+      </section>
+
+      <footer class="hints">
+        <span><kbd>▲▼◀▶</kbd> Navigate</span>
+        <span><kbd>OK / Enter</kbd> Select</span>
+        <span><kbd>Back / Esc</kbd> Disconnect &amp; Return</span>
+      </footer>
+    </div>
+  </main>
+
+  <section id="playerScreen" class="screen" aria-label="Live stream display">
+    <div class="stage">
+      <canvas id="videoCanvas"></canvas>
+      <video id="mseVideo" autoplay playsinline muted></video>
+    </div>
+
+    <div id="playerHud" class="player-hud" role="toolbar" aria-label="Stream controls">
+      <span id="streamStatus" class="stream-status">Connecting…</span>
+      <button id="muteBtn" class="focusable hud-btn" type="button" data-nav="mute">Mute</button>
+      <button id="disconnectBtn" class="focusable hud-btn hud-btn-danger" type="button" data-nav="disconnect">
+        Back
+      </button>
+    </div>
+
+    <div id="playerError" class="player-error" role="alert" aria-live="assertive"></div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
