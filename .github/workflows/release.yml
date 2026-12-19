@@ -59,7 +59,7 @@ jobs:
 
       - name: Package tarball
         working-directory: rustbeam-cast
-        run: tar -C target/release -czf dist/rustbeam-cast-linux-x86_64.tar.gz vectorbeam-client
+        run: tar -C target/release -czf dist/rustbeam-cast-linux-x86_64.tar.gz rustbeam-cast
 
       - name: Package .deb
         working-directory: rustbeam-cast
@@ -141,7 +141,7 @@ jobs:
 
       - name: Package tarball
         working-directory: rustbeam-cast
-        run: tar -C target/release -czf dist/rustbeam-cast-linux-arm64.tar.gz vectorbeam-client
+        run: tar -C target/release -czf dist/rustbeam-cast-linux-arm64.tar.gz rustbeam-cast
 
       - name: Package .deb
         working-directory: rustbeam-cast

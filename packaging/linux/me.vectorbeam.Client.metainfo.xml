@@ -7,15 +7,15 @@
   <project_license>MIT</project_license>
   <description>
     <p>
-      RustBeam Cast is an open-source, Wayland-first desktop client for the VectorBeam
+      RustBeam Cast is an open-source, Wayland-first desktop client for the RustBeam
       wireless display protocol.
     </p>
   </description>
   <launchable type="desktop-id">me.vectorbeam.Client.desktop</launchable>
-  <url type="homepage">https://github.com/zfgf11/vectorbeam-client</url>
-  <url type="bugtracker">https://github.com/zfgf11/vectorbeam-client/issues</url>
+  <url type="homepage">https://github.com/zfgf11/rustbeam-cast</url>
+  <url type="bugtracker">https://github.com/zfgf11/rustbeam-cast/issues</url>
   <provides>
-    <binary>vectorbeam-client</binary>
+    <binary>rustbeam-cast</binary>
   </provides>
   <content_rating type="oars-1.1" />
 </component>

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Helper script to install runtime dependencies and check the display/audio
-# environment for RustBeam Cast (vectorbeam-client) on Debian, Ubuntu,
+# environment for RustBeam Cast (rustbeam-cast) on Debian, Ubuntu,
 # Raspberry Pi OS, and ChromeOS (Crostini Linux).
 
 ARCH="$(uname -m)"
@@ -71,14 +71,14 @@ echo ""
 echo "==> Environment checks"
 
 # Check executable location.
-if command -v vectorbeam-client >/dev/null 2>&1; then
-  echo "  [OK] vectorbeam-client found in PATH: $(command -v vectorbeam-client)"
-elif [[ -x "./target/release/vectorbeam-client" ]]; then
-  echo "  [OK] vectorbeam-client found at ./target/release/vectorbeam-client"
-elif [[ -x "./vectorbeam-client" ]]; then
-  echo "  [OK] vectorbeam-client found at ./vectorbeam-client"
+if command -v rustbeam-cast >/dev/null 2>&1; then
+  echo "  [OK] rustbeam-cast found in PATH: $(command -v rustbeam-cast)"
+elif [[ -x "./target/release/rustbeam-cast" ]]; then
+  echo "  [OK] rustbeam-cast found at ./target/release/rustbeam-cast"
+elif [[ -x "./rustbeam-cast" ]]; then
+  echo "  [OK] rustbeam-cast found at ./rustbeam-cast"
 else
-  echo "  [WARN] vectorbeam-client binary not found in PATH or current directory."
+  echo "  [WARN] rustbeam-cast binary not found in PATH or current directory."
   echo "         Install a .deb/tarball release or run 'cargo build --release'."
 fi
 

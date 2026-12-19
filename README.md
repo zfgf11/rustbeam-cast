@@ -25,8 +25,8 @@ Prebuilt Linux releases target both **x86_64** and **arm64 (`aarch64-unknown-lin
 
 ### Packaging options
 
-- **Tarball:** `rustbeam-cast-linux-x86_64.tar.gz` or `rustbeam-cast-linux-arm64.tar.gz` containing the `vectorbeam-client` binary.
-- **Debian/Ubuntu (`.deb`):** Install with `sudo apt install ./vectorbeam-client_*.deb` on Raspberry Pi OS, Debian, Ubuntu, or ChromeOS Crostini.
+- **Tarball:** `rustbeam-cast-linux-x86_64.tar.gz` or `rustbeam-cast-linux-arm64.tar.gz` containing the `rustbeam-cast` binary.
+- **Debian/Ubuntu (`.deb`):** Install with `sudo apt install ./rustbeam-cast_*.deb` on Raspberry Pi OS, Debian, Ubuntu, or ChromeOS Crostini.
 - **Flatpak:** Install the `.flatpak` bundle (`flatpak install --user ./rustbeam-cast-linux-x86_64.flatpak`) where Flathub runtimes are available.
 
 ### Quick setup script

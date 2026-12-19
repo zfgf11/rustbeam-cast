@@ -1,5 +1,5 @@
 [package]
-name = "vectorbeam-client"
+name = "rustbeam-cast"
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
@@ -24,14 +24,14 @@ section = "net"
 priority = "optional"
 depends = "$auto"
 assets = [
-    ["target/release/vectorbeam-client", "usr/bin/vectorbeam-client", "755"],
+    ["target/release/rustbeam-cast", "usr/bin/rustbeam-cast", "755"],
     ["packaging/linux/me.vectorbeam.Client.desktop", "usr/share/applications/me.vectorbeam.Client.desktop", "644"],
     ["packaging/linux/me.vectorbeam.Client.metainfo.xml", "usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", "644"],
 ]
 
 [package.metadata.generate-rpm]
 assets = [
-    { source = "target/release/vectorbeam-client", dest = "/usr/bin/vectorbeam-client", mode = "755" },
+    { source = "target/release/rustbeam-cast", dest = "/usr/bin/rustbeam-cast", mode = "755" },
     { source = "packaging/linux/me.vectorbeam.Client.desktop", dest = "/usr/share/applications/me.vectorbeam.Client.desktop", mode = "644" },
     { source = "packaging/linux/me.vectorbeam.Client.metainfo.xml", dest = "/usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", mode = "644" },
 ]

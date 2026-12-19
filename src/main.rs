@@ -181,7 +181,7 @@ impl VectorBeamApp {
     }
 
     fn create_pairing_session(&mut self) {
-        match PairingSession::generate("127.0.0.1", 4242, "vectorbeam-client") {
+        match PairingSession::generate("127.0.0.1", 4242, "rustbeam-cast") {
             Ok(session) => {
                 self.pairing = Some(session);
                 self.pairing_error = None;
