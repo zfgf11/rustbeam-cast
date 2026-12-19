@@ -172,11 +172,11 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
             }
         }
 
-        // Bind TCP on standard discovery port 4242, falling back to ephemeral port 0 if busy.
+        // Bind TCP on standard discovery port 4242 and UDP media on 4243 (senders default to 4243).
         var handle = NativeBridge.nativeReceiverStart(
             hostIp,
             DiscoveryAdvertiser.DEFAULT_PORT,
-            0,
+            DiscoveryAdvertiser.DEFAULT_MEDIA_PORT,
             callback
         )
         if (handle == 0L) {

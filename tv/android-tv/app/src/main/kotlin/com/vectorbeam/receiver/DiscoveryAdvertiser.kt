@@ -81,6 +81,7 @@ class DiscoveryAdvertiser(context: Context) {
         private const val TAG = "DiscoveryAdvertiser"
         const val SERVICE_TYPE = "_vectorbeam._udp."
         const val DEFAULT_PORT = 4242
+        const val DEFAULT_MEDIA_PORT = 4243
 
         /**
          * Strips the `pin` query parameter from a `vb://pair?...` URI so it is never
