@@ -79,8 +79,8 @@ jobs:
       - name: Package .flatpak
         working-directory: rustbeam-cast
         run: |
-          flatpak-builder --user --force-clean --repo=flatpak-repo flatpak-build packaging/flatpak/me.vectorbeam.Client.yml
-          flatpak build-bundle flatpak-repo dist/rustbeam-cast-linux-x86_64.flatpak me.vectorbeam.Client
+          flatpak-builder --user --force-clean --repo=flatpak-repo flatpak-build packaging/flatpak/me.rustbeam.Cast.yml
+          flatpak build-bundle flatpak-repo dist/rustbeam-cast-linux-x86_64.flatpak me.rustbeam.Cast
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

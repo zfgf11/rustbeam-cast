@@ -1,0 +1,28 @@
+app-id: me.rustbeam.Cast
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: rustbeam-cast
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=network
+  - --device=dri
+  - --socket=pulseaudio
+modules:
+  - name: rustbeam-cast
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 rustbeam-cast /app/bin/rustbeam-cast
+      - install -Dm644 me.rustbeam.Cast.desktop /app/share/applications/me.rustbeam.Cast.desktop
+      - install -Dm644 me.rustbeam.Cast.metainfo.xml /app/share/metainfo/me.rustbeam.Cast.metainfo.xml
+      - install -Dm644 me.rustbeam.Cast.svg /app/share/icons/hicolor/scalable/apps/me.rustbeam.Cast.svg
+    sources:
+      - type: file
+        path: ../../target/release/rustbeam-cast
+      - type: file
+        path: ../linux/me.rustbeam.Cast.desktop
+      - type: file
+        path: ../linux/me.rustbeam.Cast.metainfo.xml
+      - type: file
+        path: ../linux/me.rustbeam.Cast.svg

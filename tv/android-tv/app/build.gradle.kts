@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.vectorbeam.receiver"
+    namespace = "me.rustbeam.cast.receiver"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.vectorbeam.receiver"
+        applicationId = "me.rustbeam.cast.receiver"
         minSdk = 25
         targetSdk = 34
         versionCode = 3

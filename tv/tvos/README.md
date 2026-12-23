@@ -1,6 +1,6 @@
 # RustBeam Cast for Apple TV (tvOS)
 
-Receive-only tvOS client for RustBeam Cast. Advertises this Apple TV over Bonjour (`_vectorbeam._udp`), displays a pairing QR code (`vb://pair`) and 6-digit PIN on a pure black background, decodes incoming H.264/HEVC streams via VideoToolbox (`VTDecompressionSession`), and renders fullscreen via `AVSampleBufferDisplayLayer`.
+Receive-only tvOS client for RustBeam Cast. Advertises this Apple TV over Bonjour (`_rustbeam._udp`), displays a pairing QR code (`vb://pair`) and 6-digit PIN on a pure black background, decodes incoming H.264/HEVC streams via VideoToolbox (`VTDecompressionSession`), and renders fullscreen via `AVSampleBufferDisplayLayer`.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ open RustBeamTV.xcodeproj
 
 ## Controls
 
-- On launch, the receiver starts listening on TCP port `4242` / media port `4243` and advertises `_vectorbeam._udp` (`uri_base` TXT record without `pin`).
+- On launch, the receiver starts listening on TCP port `4242` / media port `4243` and advertises `_rustbeam._udp` (`uri_base` TXT record without `pin`).
 - When a sender connects and frames arrive, the app automatically switches to fullscreen video.
 - Press **Menu / Back** on the Siri Remote to return to the pairing overlay.
 - Press **Play / Pause** while viewing the pairing overlay during an active stream to return to fullscreen video.

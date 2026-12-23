@@ -106,7 +106,7 @@ struct ReceiverEntry {
     address: IpAddr,
 }
 
-struct VectorBeamApp {
+struct RustBeamApp {
     theme: ClientTheme,
     view: View,
     split_layout: SplitLayout,
@@ -141,7 +141,7 @@ struct WebShareState {
     pin: String,
 }
 
-impl VectorBeamApp {
+impl RustBeamApp {
     fn new(_creation_context: &eframe::CreationContext<'_>) -> Self {
         let mut app = Self {
             theme: ClientTheme::load_from_default_path(),
@@ -200,7 +200,7 @@ impl VectorBeamApp {
         let Some(home) = std::env::var_os("HOME") else {
             return;
         };
-        let path = std::path::PathBuf::from(home).join(".config/vectorbeam/theme.toml");
+        let path = std::path::PathBuf::from(home).join(".config/rustbeam/theme.toml");
         if let (Ok(contents), Some(parent)) = (self.theme.to_toml(), path.parent()) {
             if std::fs::create_dir_all(parent).is_ok() {
                 let _ = std::fs::write(path, contents);
@@ -894,7 +894,7 @@ impl VectorBeamApp {
     }
 }
 
-impl eframe::App for VectorBeamApp {
+impl eframe::App for RustBeamApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_discovery(ctx);
         self.poll_capture(ctx);
@@ -1186,7 +1186,7 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "RustBeam Cast",
         options,
-        Box::new(|creation_context| Ok(Box::new(VectorBeamApp::new(creation_context)))),
+        Box::new(|creation_context| Ok(Box::new(RustBeamApp::new(creation_context)))),
     )
 }
 

@@ -1,4 +1,4 @@
-package com.vectorbeam.receiver
+package me.rustbeam.cast.receiver
 
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -29,7 +29,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Main TV activity showing the Vectorbeam pairing screen (QR code, 6-digit PIN, device name,
+ * Main TV activity showing the RustBeam Cast pairing screen (QR code, 6-digit PIN, device name,
  * and connection status) and automatically switching to a full-screen aspect-fit [SurfaceView]
  * when encoded video frames arrive.
  */
@@ -697,7 +697,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback {
         } catch (_: Throwable) {
             null
         }
-        return globalName?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "Vectorbeam TV"
+        return globalName?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "RustBeam Cast TV"
     }
 
     private fun resolveLocalIpv4Address(): String? {

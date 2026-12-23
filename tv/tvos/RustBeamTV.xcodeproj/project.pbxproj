@@ -15,6 +15,7 @@
 
 /* Begin PBXFileReference section */
 		004646A821402B14C6A10AF4 /* Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Bridging-Header.h"; sourceTree = "<group>"; };
+		2515578BE1EB37FE613F7EC8 /* vb_ffi.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vb_ffi.h; sourceTree = "<group>"; };
 		78EE0D07989F1B5B127452C0 /* QRCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeGenerator.swift; sourceTree = "<group>"; };
 		95E0655F0498C1CFB626F0DB /* LocalDiscoveryAdvertiser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalDiscoveryAdvertiser.swift; sourceTree = "<group>"; };
 		A702957354E8CAABF61E6FD2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -57,6 +58,7 @@
 				78EE0D07989F1B5B127452C0 /* QRCodeGenerator.swift */,
 				D0FE694FA85F67236C1B922A /* RustBeamTVApp.swift */,
 				E13E4BDECE1CEB2AD927D507 /* TVReceiverController.swift */,
+				2515578BE1EB37FE613F7EC8 /* vb_ffi.h */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -153,7 +155,7 @@
 					"-framework",
 					SystemConfiguration,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.vectorbeam.tvos;
+				PRODUCT_BUNDLE_IDENTIFIER = me.rustbeam.cast.tvos;
 				SDKROOT = appletvos;
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Sources/App/Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = 3;
@@ -308,7 +310,7 @@
 					"-framework",
 					SystemConfiguration,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = me.vectorbeam.tvos;
+				PRODUCT_BUNDLE_IDENTIFIER = me.rustbeam.cast.tvos;
 				SDKROOT = appletvos;
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Sources/App/Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = 3;

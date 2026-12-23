@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VectorbeamReceiver"
+rootProject.name = "RustBeamCastReceiver"
 include(":app")

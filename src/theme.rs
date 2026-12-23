@@ -36,7 +36,7 @@ impl ClientTheme {
         let Some(home) = std::env::var_os("HOME") else {
             return Self::default();
         };
-        let path = PathBuf::from(home).join(".config/vectorbeam/theme.toml");
+        let path = PathBuf::from(home).join(".config/rustbeam/theme.toml");
         std::fs::read_to_string(path)
             .ok()
             .and_then(|contents| Self::from_toml(&contents).ok())

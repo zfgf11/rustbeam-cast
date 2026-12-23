@@ -9,7 +9,7 @@ import VideoToolbox
 
 /// Manages the receive-only tvOS session via `vb-ffi` (`vb_receiver_start_encoded`),
 /// decodes incoming Annex-B H.264/HEVC frames with `VTDecompressionSession`, renders
-/// `CVPixelBuffer`s onto `AVSampleBufferDisplayLayer`, and advertises `_vectorbeam._udp`.
+/// `CVPixelBuffer`s onto `AVSampleBufferDisplayLayer`, and advertises `_rustbeam._udp`.
 @MainActor
 final class TVReceiverController: ObservableObject {
     static let defaultTCPPort: UInt16 = 4242

@@ -9,9 +9,9 @@ An open-source, Wayland-first desktop and TV receiver suite for the [RustBeam](h
 ## Features
 
 - **Share & Receive modes** in a single, simplistic native Rust UI (`eframe`/`egui`).
-- **QR Code & 6-digit PIN pairing** + **mDNS LAN discovery** (`_vectorbeam._udp.local.`).
+- **QR Code & 6-digit PIN pairing** + **mDNS LAN discovery** (`_rustbeam._udp.local.`).
 - **3-way Security Mode toggle:** Unencrypted, Encrypted (`X25519` + `ChaCha20-Poly1305`), and Quantum-Safe (`X25519 + ML-KEM-768`).
-- **Customizable theme:** Live dark/light and accent switcher persisted to `~/.config/vectorbeam/theme.toml`.
+- **Customizable theme:** Live dark/light and accent switcher persisted to `~/.config/rustbeam/theme.toml`.
 
 ## Run
 
@@ -54,5 +54,5 @@ On Debian, Ubuntu, Raspberry Pi OS, or ChromeOS Crostini, run the helper script 
 ## TV Receiver Apps (Open Source · MIT)
 
 - **[`tv/android-tv`](tv/android-tv)** — Native Android TV / Fire TV receiver (pure `#000000` pairing screen with QR code, 6-digit PIN, mDNS discovery, hardware `MediaCodec` decode, and audio playback).
-- **[`tv/tvos`](tv/tvos)** — Native Apple TV (`tvOS 17+`) receiver (`RustBeamTV.xcodeproj`, `VideoToolbox` decode, Bonjour `_vectorbeam._udp`, and Siri Remote controls). Includes `Sources/App/vb_ffi.h`.
+- **[`tv/tvos`](tv/tvos)** — Native Apple TV (`tvOS 17+`) receiver (`RustBeamTV.xcodeproj`, `VideoToolbox` decode, Bonjour `_rustbeam._udp`, and Siri Remote controls). Includes `Sources/App/vb_ffi.h`.
 - **[`tv/smart-tv`](tv/smart-tv)** — LG **webOS** and Samsung **Tizen TV** web receiver packages connecting to the Browser Link WebSocket endpoint (`ws://<host>:<port>/ws?pin=...`).

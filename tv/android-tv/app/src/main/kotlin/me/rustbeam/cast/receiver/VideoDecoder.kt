@@ -1,4 +1,4 @@
-package com.vectorbeam.receiver
+package me.rustbeam.cast.receiver
 
 import android.media.MediaCodec
 import android.media.MediaCodecList

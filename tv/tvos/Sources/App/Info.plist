@@ -22,7 +22,7 @@
 	<string>1</string>
 	<key>NSBonjourServices</key>
 	<array>
-		<string>_vectorbeam._udp</string>
+		<string>_rustbeam._udp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>RustBeam Cast advertises this Apple TV on your local network so nearby devices can cast their screen.</string>

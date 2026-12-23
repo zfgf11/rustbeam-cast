@@ -1,4 +1,4 @@
-package com.vectorbeam.receiver
+package me.rustbeam.cast.receiver
 
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -8,7 +8,7 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Advertises this receiver on the local network via Android NsdManager (`_vectorbeam._udp.`).
+ * Advertises this receiver on the local network via Android NsdManager (`_rustbeam._udp.`).
  *
  * Security invariant: the pairing PIN is NEVER included in mDNS TXT records.
  */
@@ -79,7 +79,7 @@ class DiscoveryAdvertiser(context: Context) {
 
     companion object {
         private const val TAG = "DiscoveryAdvertiser"
-        const val SERVICE_TYPE = "_vectorbeam._udp."
+        const val SERVICE_TYPE = "_rustbeam._udp."
         const val DEFAULT_PORT = 4242
         const val DEFAULT_MEDIA_PORT = 4243
 

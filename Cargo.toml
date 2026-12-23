@@ -31,13 +31,13 @@ priority = "optional"
 depends = "$auto"
 assets = [
     ["target/release/rustbeam-cast", "usr/bin/rustbeam-cast", "755"],
-    ["packaging/linux/me.vectorbeam.Client.desktop", "usr/share/applications/me.vectorbeam.Client.desktop", "644"],
-    ["packaging/linux/me.vectorbeam.Client.metainfo.xml", "usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", "644"],
+    ["packaging/linux/me.rustbeam.Cast.desktop", "usr/share/applications/me.rustbeam.Cast.desktop", "644"],
+    ["packaging/linux/me.rustbeam.Cast.metainfo.xml", "usr/share/metainfo/me.rustbeam.Cast.metainfo.xml", "644"],
 ]
 
 [package.metadata.generate-rpm]
 assets = [
     { source = "target/release/rustbeam-cast", dest = "/usr/bin/rustbeam-cast", mode = "755" },
-    { source = "packaging/linux/me.vectorbeam.Client.desktop", dest = "/usr/share/applications/me.vectorbeam.Client.desktop", mode = "644" },
-    { source = "packaging/linux/me.vectorbeam.Client.metainfo.xml", dest = "/usr/share/metainfo/me.vectorbeam.Client.metainfo.xml", mode = "644" },
+    { source = "packaging/linux/me.rustbeam.Cast.desktop", dest = "/usr/share/applications/me.rustbeam.Cast.desktop", mode = "644" },
+    { source = "packaging/linux/me.rustbeam.Cast.metainfo.xml", dest = "/usr/share/metainfo/me.rustbeam.Cast.metainfo.xml", mode = "644" },
 ]

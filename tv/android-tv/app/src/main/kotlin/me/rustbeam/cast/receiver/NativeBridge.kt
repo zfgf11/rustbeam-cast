@@ -1,4 +1,4 @@
-package com.vectorbeam.receiver
+package me.rustbeam.cast.receiver
 
 /**
  * JNI bridge to the Rust `vb-ffi` receiver library (`libvb_ffi.so`).

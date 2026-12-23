@@ -1,12 +1,12 @@
 import Foundation
 
-/// Advertises this Apple TV receiver on the local network using Bonjour (`_vectorbeam._udp`).
+/// Advertises this Apple TV receiver on the local network using Bonjour (`_rustbeam._udp`).
 /// The `uri_base` TXT record intentionally omits the `pin` query parameter so senders must
 /// still authenticate using the PIN shown on screen or encoded in the QR code.
 final class LocalDiscoveryAdvertiser: NSObject, @unchecked Sendable {
     static let shared = LocalDiscoveryAdvertiser()
 
-    static let serviceType = "_vectorbeam._udp."
+    static let serviceType = "_rustbeam._udp."
     static let serviceDomain = "local."
 
     private var netService: NetService?

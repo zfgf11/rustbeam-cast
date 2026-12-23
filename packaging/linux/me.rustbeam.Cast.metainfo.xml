@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>me.vectorbeam.Client</id>
+  <id>me.rustbeam.Cast</id>
   <name>RustBeam Cast</name>
   <summary>Wayland-first wireless display desktop client</summary>
   <metadata_license>MIT</metadata_license>
@@ -11,7 +11,7 @@
       wireless display protocol.
     </p>
   </description>
-  <launchable type="desktop-id">me.vectorbeam.Client.desktop</launchable>
+  <launchable type="desktop-id">me.rustbeam.Cast.desktop</launchable>
   <url type="homepage">https://github.com/zfgf11/rustbeam-cast</url>
   <url type="bugtracker">https://github.com/zfgf11/rustbeam-cast/issues</url>
   <provides>
