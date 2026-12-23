@@ -8,6 +8,7 @@ use std::process::Command;
 pub enum VaapiCodec {
     H264,
     Hevc,
+    Av1,
 }
 
 impl VaapiCodec {
@@ -15,6 +16,7 @@ impl VaapiCodec {
         match self {
             Self::H264 => "H.264",
             Self::Hevc => "HEVC",
+            Self::Av1 => "AV1",
         }
     }
 }
@@ -34,6 +36,8 @@ pub enum VaapiProfile {
     H264High,
     HevcMain,
     HevcMain10,
+    Av1Main,
+    Av1Main10,
 }
 
 impl VaapiProfile {
@@ -43,6 +47,7 @@ impl VaapiProfile {
         match self {
             Self::H264ConstrainedBaseline | Self::H264Main | Self::H264High => VaapiCodec::H264,
             Self::HevcMain | Self::HevcMain10 => VaapiCodec::Hevc,
+            Self::Av1Main | Self::Av1Main10 => VaapiCodec::Av1,
         }
     }
 
@@ -53,6 +58,8 @@ impl VaapiProfile {
             "VAProfileH264High" => Some(Self::H264High),
             "VAProfileHEVCMain" => Some(Self::HevcMain),
             "VAProfileHEVCMain10" => Some(Self::HevcMain10),
+            "VAProfileAV1Profile0" | "VAProfileAV1Main" => Some(Self::Av1Main),
+            "VAProfileAV1Profile2" | "VAProfileAV1Main10" => Some(Self::Av1Main10),
             _ => None,
         }
     }
@@ -109,9 +116,9 @@ impl VaapiConfig {
                 self.width, self.height
             )));
         }
-        if self.fps == 0 || self.fps > 240 {
+        if self.fps == 0 || self.fps > 120 {
             return Err(VaapiError::InvalidConfig(format!(
-                "FPS must be between 1 and 240 (got {}).",
+                "FPS must be between 1 and 120 (got {}).",
                 self.fps
             )));
         }
@@ -157,6 +164,25 @@ impl fmt::Display for VaapiError {
 
 impl std::error::Error for VaapiError {}
 
+/// HDR and frame-rate limits exposed by a probed codec backend.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CodecCapabilities {
+    /// Whether a recognized 10-bit encode/decode profile is present.
+    pub hdr10: bool,
+    /// Maximum frame rate supported by the validated VA-API configuration range.
+    pub max_fps: u32,
+}
+
+impl CodecCapabilities {
+    pub fn supports_hdr10(&self) -> bool {
+        self.hdr10
+    }
+
+    pub fn supports_120fps(&self) -> bool {
+        self.max_fps >= 120
+    }
+}
+
 /// Detected VA-API hardware capabilities on the host.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VaapiCapabilities {
@@ -168,14 +194,22 @@ pub struct VaapiCapabilities {
     pub hevc_encode: bool,
     pub hevc_encode_low_power: bool,
     pub hevc_decode: bool,
+    pub av1_encode: bool,
+    pub av1_decode: bool,
     pub profiles: Vec<VaapiProfile>,
+    pub codec_capabilities: CodecCapabilities,
 }
 
 impl VaapiCapabilities {
-    /// Returns `true` when at least one render node and any H.264/HEVC entrypoint is available.
+    /// Returns `true` when at least one render node and a supported codec entrypoint is available.
     pub fn is_available(&self) -> bool {
         !self.render_nodes.is_empty()
-            && (self.h264_encode || self.h264_decode || self.hevc_encode || self.hevc_decode)
+            && (self.h264_encode
+                || self.h264_decode
+                || self.hevc_encode
+                || self.hevc_decode
+                || self.av1_encode
+                || self.av1_decode)
     }
 
     /// Returns `true` when hardware encoding is supported for `codec`.
@@ -184,6 +218,7 @@ impl VaapiCapabilities {
         match codec {
             VaapiCodec::H264 => self.h264_encode,
             VaapiCodec::Hevc => self.hevc_encode,
+            VaapiCodec::Av1 => self.av1_encode,
         }
     }
 
@@ -193,7 +228,16 @@ impl VaapiCapabilities {
         match codec {
             VaapiCodec::H264 => self.h264_decode,
             VaapiCodec::Hevc => self.hevc_decode,
+            VaapiCodec::Av1 => self.av1_decode,
         }
+    }
+
+    pub fn supports_hdr10(&self) -> bool {
+        self.codec_capabilities.supports_hdr10()
+    }
+
+    pub fn supports_120fps(&self) -> bool {
+        self.codec_capabilities.supports_120fps()
     }
 
     /// Concise status string for UI badges and logs.
@@ -202,7 +246,7 @@ impl VaapiCapabilities {
             if self.render_nodes.is_empty() {
                 return "Unavailable (no /dev/dri/renderD* node)".to_owned();
             }
-            return "Unavailable (no H.264/HEVC VA-API entrypoints)".to_owned();
+            return "Unavailable (no H.264/HEVC/AV1 VA-API entrypoints)".to_owned();
         }
         let mut features = Vec::new();
         if self.h264_encode {
@@ -224,6 +268,18 @@ impl VaapiCapabilities {
         }
         if self.hevc_decode {
             features.push("HEVC dec");
+        }
+        if self.av1_encode {
+            features.push("AV1 enc");
+        }
+        if self.av1_decode {
+            features.push("AV1 dec");
+        }
+        if self.supports_hdr10() {
+            features.push("HDR10");
+        }
+        if self.supports_120fps() {
+            features.push("120 fps");
         }
         features.join(", ")
     }
@@ -322,8 +378,25 @@ pub fn parse_vainfo_output(output: &str) -> VaapiCapabilities {
                     caps.hevc_decode = true;
                 }
             }
+            VaapiCodec::Av1 => {
+                if is_enc || is_enc_lp {
+                    caps.av1_encode = true;
+                }
+                if is_vld {
+                    caps.av1_decode = true;
+                }
+            }
         }
     }
+    caps.codec_capabilities = CodecCapabilities {
+        hdr10: caps.profiles.contains(&VaapiProfile::HevcMain10)
+            || caps.profiles.contains(&VaapiProfile::Av1Main10),
+        max_fps: if caps.h264_encode || caps.hevc_encode || caps.av1_encode {
+            120
+        } else {
+            0
+        },
+    };
     caps
 }
 
@@ -529,6 +602,8 @@ vainfo: Supported profile and entrypoints
         assert!(caps.supports_decode(VaapiCodec::Hevc));
         assert!(caps.profiles.contains(&VaapiProfile::H264High));
         assert!(caps.profiles.contains(&VaapiProfile::HevcMain10));
+        assert!(caps.supports_hdr10());
+        assert!(caps.supports_120fps());
         assert!(caps.summary().contains("H.264 enc (LP)"));
         assert!(caps.summary().contains("HEVC enc"));
     }
@@ -554,7 +629,7 @@ vainfo: Supported profile and entrypoints
         assert!(!node_no_entrypoints.is_available());
         assert!(node_no_entrypoints
             .summary()
-            .contains("no H.264/HEVC VA-API entrypoints"));
+            .contains("no H.264/HEVC/AV1 VA-API entrypoints"));
     }
 
     #[test]
@@ -598,6 +673,34 @@ vainfo: Supported profile and entrypoints
             zero_gop.validate(),
             Err(VaapiError::InvalidConfig(_))
         ));
+    }
+
+    #[test]
+    fn vaapi_config_accepts_120_fps_and_rejects_higher_rates() {
+        let config = VaapiConfig {
+            fps: 120,
+            ..VaapiConfig::default()
+        };
+        assert_eq!(config.validate(), Ok(()));
+
+        let too_fast = VaapiConfig { fps: 121, ..config };
+        assert!(matches!(
+            too_fast.validate(),
+            Err(VaapiError::InvalidConfig(message)) if message.contains("1 and 120")
+        ));
+    }
+
+    #[test]
+    fn parses_hevc_and_av1_main10_profiles_as_hdr10_capability() {
+        let caps = parse_vainfo_output(
+            "VAProfileHEVCMain10 : VAEntrypointEncSlice\nVAProfileAV1Profile2 : VAEntrypointVLD",
+        );
+        assert!(caps.supports_hdr10());
+        assert!(caps.profiles.contains(&VaapiProfile::HevcMain10));
+        assert!(caps.profiles.contains(&VaapiProfile::Av1Main10));
+
+        let eight_bit = parse_vainfo_output("VAProfileHEVCMain : VAEntrypointEncSlice");
+        assert!(!eight_bit.supports_hdr10());
     }
 
     #[test]
