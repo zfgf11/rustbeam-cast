@@ -69,16 +69,18 @@ enum StreamProfile {
     #[default]
     Auto,
     Quality,
+    HighRefresh,
 }
 
 impl StreamProfile {
-    const ALL: [Self; 3] = [Self::Speed, Self::Auto, Self::Quality];
+    const ALL: [Self; 4] = [Self::Speed, Self::Auto, Self::Quality, Self::HighRefresh];
 
     fn label(self) -> &'static str {
         match self {
             Self::Speed => "Speed",
             Self::Auto => "Auto",
             Self::Quality => "Quality",
+            Self::HighRefresh => "120 fps",
         }
     }
 
@@ -88,6 +90,7 @@ impl StreamProfile {
             Self::Speed => (1920, 60, 12),
             Self::Auto => (3840, 60, 25),
             Self::Quality => (3840, 60, 40),
+            Self::HighRefresh => (1920, 120, 24),
         }
     }
 
@@ -1206,5 +1209,9 @@ mod tests {
         assert_eq!(StreamProfile::Quality.label(), "Quality");
         assert_eq!(StreamProfile::Quality.preset(), (3840, 60, 40));
         assert_eq!(StreamProfile::Quality.summary(), "4K60 · 40 Mbps");
+
+        assert_eq!(StreamProfile::HighRefresh.label(), "120 fps");
+        assert_eq!(StreamProfile::HighRefresh.preset(), (1920, 120, 24));
+        assert_eq!(StreamProfile::HighRefresh.summary(), "1080p120 · 24 Mbps");
     }
 }
